@@ -39,7 +39,7 @@
 #define STL_ECC_RAM_ADDRESS_VIEW_MASK    (0x0FFFFFFFUL)
 
 #if (SELFTEST_ECC_MODE == STL_ECC_MODE_RUNTIME)
-#if (defined(CY_IP_MXSRAMC) && defined(CY_IP_MXFAULT))
+#if (defined(CY_IP_MXSRAMC) && defined(CY_IP_MXFAULT) && !defined(COMPONENT_PPCA_DEVICE))
 
 typedef struct
 {
@@ -337,7 +337,7 @@ uint8_t SelfTest_ECC_Ram_Provoke(RAMC_Type* ramc,
 }
 
 
-#endif /* if (defined(CY_IP_MXSRAMC) && defined(CY_IP_MXFAULT)) */
+#endif /* if (defined(CY_IP_MXSRAMC) && defined(CY_IP_MXFAULT) && !defined(COMPONENT_PPCA_DEVICE)) */
 #endif /* if (SELFTEST_ECC_MODE == STL_ECC_MODE_RUNTIME) */
 
 /* [] END OF FILE */

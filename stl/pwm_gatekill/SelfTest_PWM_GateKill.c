@@ -66,4 +66,167 @@ uint8_t SelfTest_PWM_GateKill(TCPWM_Type* base, uint32_t cntNum)
 
 #endif /* (defined(CY_IP_M0S8TCPWM) || defined(CY_IP_MXTCPWM)) */
 
+#if defined(CY_IP_MXTCPWM) && (CY_IP_MXTCPWM_VERSION >= 2U)
+
+#define SELFTEST_GATEKILL_SAMPLE_INTERVAL_US ((uint16_t)1U)
+#define SELFTEST_GATEKILL_STOP_WAIT_INTERVALS (100UL)
+#define SELFTEST_GATEKILL_SETTLE_INTERVALS   (10UL)
+#define SELFTEST_GATEKILL_VERIFY_SAMPLES     (21UL)
+
+static uint32_t SelfTest_PWM_GateKill_ReadLevels(TCPWM_Type const* base, uint32_t cntNum)
+{
+    uint32_t levels = Cy_TCPWM_PWM_LineOutStatus(base, cntNum, CY_TCPWM_PWM_LINE_PWM);
+    levels |= Cy_TCPWM_PWM_LineOutStatus(base, cntNum, CY_TCPWM_PWM_LINE_PWM_INV) << 1UL;
+    return levels;
+}
+
+
+static uint8_t SelfTest_PWM_GateKill_CheckOutputs(TCPWM_Type* base, uint32_t cntNum,
+                                                  uint32_t expectedLevels,
+                                                  const stl_pwm_gatekill_pins_t* pins)
+{
+    uint32_t status = Cy_TCPWM_PWM_GetStatus(base, cntNum);
+    for (uint32_t interval = 0UL; interval < SELFTEST_GATEKILL_STOP_WAIT_INTERVALS; interval++)
+    {
+        if ((status & CY_TCPWM_PWM_STATUS_COUNTER_RUNNING) == 0UL)
+        {
+            break;
+        }
+        Cy_SysLib_DelayUs(SELFTEST_GATEKILL_SAMPLE_INTERVAL_US);
+        status = Cy_TCPWM_PWM_GetStatus(base, cntNum);
+    }
+    if ((status & CY_TCPWM_PWM_STATUS_COUNTER_RUNNING) != 0UL)
+    {
+        return MTB_STL_ERROR_TIMEOUT;
+    }
+    #if (CY_IP_MXTCPWM_VERSION >= 3U)
+    if ((status & CY_TCPWM_PWM_STATUS_KILL) == 0UL)
+    {
+        return ERROR_STATUS;
+    }
+    #endif
+
+    uint32_t referenceCounter = Cy_TCPWM_PWM_GetCounter(base, cntNum);
+    for (uint32_t interval = 0UL; interval < SELFTEST_GATEKILL_SETTLE_INTERVALS; interval++)
+    {
+        Cy_SysLib_DelayUs(SELFTEST_GATEKILL_SAMPLE_INTERVAL_US);
+        status = Cy_TCPWM_PWM_GetStatus(base, cntNum);
+        #if (CY_IP_MXTCPWM_VERSION >= 3U)
+        if ((status & CY_TCPWM_PWM_STATUS_KILL) == 0UL)
+        {
+            return ERROR_STATUS;
+        }
+        #endif
+        if (((status & CY_TCPWM_PWM_STATUS_COUNTER_RUNNING) != 0UL) ||
+            (Cy_TCPWM_PWM_GetCounter(base, cntNum) != referenceCounter))
+        {
+            return ERROR_STATUS;
+        }
+    }
+    for (uint32_t sample = 0UL; sample < SELFTEST_GATEKILL_VERIFY_SAMPLES; sample++)
+    {
+        status = Cy_TCPWM_PWM_GetStatus(base, cntNum);
+        #if (CY_IP_MXTCPWM_VERSION >= 3U)
+        if ((status & CY_TCPWM_PWM_STATUS_KILL) == 0UL)
+        {
+            return ERROR_STATUS;
+        }
+        #endif
+        uint32_t levels = SelfTest_PWM_GateKill_ReadLevels(base, cntNum);
+        #if ERROR_IN_PWM_GATEKILL
+        levels ^= 1UL;
+        #endif
+        if (((status & CY_TCPWM_PWM_STATUS_COUNTER_RUNNING) != 0UL) ||
+            (Cy_TCPWM_PWM_GetCounter(base, cntNum) != referenceCounter) ||
+            (levels != expectedLevels))
+        {
+            return ERROR_STATUS;
+        }
+        uint32_t padLevels = 0UL;
+        uint32_t padMask = 0UL;
+        if ((pins != NULL) && (pins->linePort != NULL))
+        {
+            padLevels = Cy_GPIO_Read(pins->linePort, pins->linePin);
+            padMask = MTB_STL_PWM_LINE_OUT_HIGH;
+        }
+        if ((pins != NULL) && (pins->complPort != NULL))
+        {
+            padLevels |= Cy_GPIO_Read(pins->complPort, pins->complPin) << 1UL;
+            padMask |= MTB_STL_PWM_LINE_COMPL_OUT_HIGH;
+        }
+        if (padLevels != (expectedLevels & padMask))
+        {
+            return ERROR_STATUS;
+        }
+        if ((sample + 1UL) < SELFTEST_GATEKILL_VERIFY_SAMPLES)
+        {
+            Cy_SysLib_DelayUs(SELFTEST_GATEKILL_SAMPLE_INTERVAL_US);
+        }
+    }
+    return OK_STATUS;
+}
+
+
+uint8_t SelfTest_PWM_GateKill_Outputs(TCPWM_Type* base, uint32_t cntNum,
+                                      uint32_t expectedLevels, const stl_pwm_gatekill_pins_t* pins)
+{
+    uint8_t result;
+    if ((base == NULL) ||
+        ((pins != NULL) && (pins->linePort != NULL) && (!CY_GPIO_IS_PIN_VALID(pins->linePin))) ||
+        ((pins != NULL) && (pins->complPort != NULL) && (!CY_GPIO_IS_PIN_VALID(pins->complPin))) ||
+        (expectedLevels > (MTB_STL_PWM_LINE_OUT_HIGH | MTB_STL_PWM_LINE_COMPL_OUT_HIGH)))
+    {
+        result = ERROR_BAD_PARAM;
+    }
+    else
+    {
+        bool hasPads = (pins != NULL) && ((pins->linePort != NULL) || (pins->complPort != NULL));
+        uint32_t lineMode = 0UL;
+        uint32_t complMode = 0UL;
+        if (hasPads)
+        {
+            uint32_t interruptState = Cy_SysLib_EnterCriticalSection();
+            if (pins->linePort != NULL)
+            {
+                lineMode = Cy_GPIO_GetDrivemode(pins->linePort, pins->linePin);
+            }
+            if (pins->complPort != NULL)
+            {
+                complMode = Cy_GPIO_GetDrivemode(pins->complPort, pins->complPin);
+            }
+            if (pins->linePort != NULL)
+            {
+                Cy_GPIO_SetDrivemode(pins->linePort, pins->linePin,
+                                     lineMode | (1UL << CY_GPIO_INBUF_OFFSET));
+            }
+            if (pins->complPort != NULL)
+            {
+                Cy_GPIO_SetDrivemode(pins->complPort, pins->complPin,
+                                     complMode | (1UL << CY_GPIO_INBUF_OFFSET));
+            }
+            Cy_SysLib_ExitCriticalSection(interruptState);
+        }
+
+        result = SelfTest_PWM_GateKill_CheckOutputs(base, cntNum, expectedLevels, pins);
+
+        if (hasPads)
+        {
+            uint32_t interruptState = Cy_SysLib_EnterCriticalSection();
+            if (pins->linePort != NULL)
+            {
+                Cy_GPIO_SetDrivemode(pins->linePort, pins->linePin, lineMode);
+            }
+            if (pins->complPort != NULL)
+            {
+                Cy_GPIO_SetDrivemode(pins->complPort, pins->complPin, complMode);
+            }
+            Cy_SysLib_ExitCriticalSection(interruptState);
+        }
+    }
+    return result;
+}
+
+
+#endif /* defined(CY_IP_MXTCPWM) && (CY_IP_MXTCPWM_VERSION >= 2U) */
+
 /* [] END OF FILE */

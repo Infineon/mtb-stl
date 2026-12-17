@@ -118,7 +118,9 @@ Functions</h2></td></tr>
 
 <p>This function call checks the configuration registers by comparing the value stored in nonvolatile storage with the current configuration registers value. </p>
 <p>If the values are different, the function returns a fail.</p>
-<dl class="section note"><dt>Note</dt><dd>In <a class="el" href="group__group__regs__macros.html#ga2aeac2e023fc55dd3baae6985f6c7231">CFG_REGS_TO_FLASH_MODE</a>, call <a class="el" href="#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a> once to create the stored baseline before using this check. In <a class="el" href="group__group__regs__macros.html#ga68d2f5dd869936f2b4a06fb8760e5da1">CFG_REGS_CRC_MODE</a>, the first successful call stores the CRC baseline and returns <a class="el" href="group__group__stl__status.html#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a>; subsequent calls perform the comparison.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>In <a class="el" href="group__group__regs__macros.html#ga2aeac2e023fc55dd3baae6985f6c7231">CFG_REGS_TO_FLASH_MODE</a>, call <a class="el" href="#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a> once to create the stored baseline before using this check. In <a class="el" href="group__group__regs__macros.html#ga68d2f5dd869936f2b4a06fb8760e5da1">CFG_REGS_CRC_MODE</a>, the first successful call stores the CRC baseline and returns <a class="el" href="group__group__stl__status.html#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a>; subsequent calls perform the comparison.</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed in CFG_REGS_TO_FLASH_MODE. <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed or nonvolatile storage access failed. <br  />
  <a class="el" href="group__group__stl__status.html#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a> (2) - CRC was stored successfully in CFG_REGS_CRC_MODE. <br  />
@@ -143,9 +145,15 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>This function stores the configuration registers to nonvolatile storage. </p>
-<p>Used only if STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE. <br  />
- This function must be called once after the initial PSOC power up and initialization before entering the main program. Do not call it periodically or after runtime configuration changes that should be detected by the startup-register self-test, because it overwrites the nonvolatile baseline used by <a class="el" href="#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f">SelfTests_StartUp_ConfigReg</a>.</p>
-<dl class="section return"><dt>Returns</dt><dd>Flash backend: CY_FLASH_DRV_SUCCESS - Writing to Flash is successful. <br  />
+<dl class="section note"><dt>Note</dt><dd>The actual return type depends on the selected backend: cy_en_rram_status_t applicable only on PSOC Edge E84 devices. cy_en_flashdrv_status_t applicable for PSOC 4, PSOC 6, PSOC Control C3, XMC7000, and XMC5000 device families.</dd>
+<dd>
+Used only if STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE. <br  />
+ This function must be called once after the initial PSOC power up and initialization before entering the main program. Do not call it periodically or after runtime configuration changes that should be detected by the startup-register self-test, because it overwrites the nonvolatile baseline used by <a class="el" href="#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f">SelfTests_StartUp_ConfigReg</a>.</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>RRAM backend: CY_RRAM_SUCCESS - Writing to RRAM is successful. <br  />
+ RRAM backend: Other cy_en_rram_status_t values - Writing to RRAM is not successful. Refer to the RRAM Driver PDL documentation for error codes. <br  />
+ Flash backend: CY_FLASH_DRV_SUCCESS - Writing to Flash is successful. <br  />
  Flash backend: Other cy_en_flashdrv_status_t values - Writing to Flash is not successful. Refer to the Flash Driver PDL documentation for error codes. </dd></dl>
 
 </div>

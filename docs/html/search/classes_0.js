@@ -19,6 +19,10 @@ var searchData=
   ['stl_5fmotif_5ftcpwm_5fcfg_5ft_16',['stl_motif_tcpwm_cfg_t',['../group__group__motif__structure.html#structstl__motif__tcpwm__cfg__t',1,'']]],
   ['stl_5fmotif_5ftcpwm_5fcounter_5fcfg_5ft_17',['stl_motif_tcpwm_counter_cfg_t',['../group__group__motif__structure.html#structstl__motif__tcpwm__counter__cfg__t',1,'']]],
   ['stl_5fmpu_5fentry_5ft_18',['stl_mpu_entry_t',['../group__group__mpu__data__structures.html#structstl__mpu__entry__t',1,'']]],
-  ['stl_5fppu_5fentry_5ft_19',['stl_ppu_entry_t',['../group__group__ppu__data__structures.html#structstl__ppu__entry__t',1,'']]],
-  ['stl_5fsmpu_5fentry_5ft_20',['stl_smpu_entry_t',['../group__group__smpu__data__structures.html#structstl__smpu__entry__t',1,'']]]
+  ['stl_5fopamp_5fpga_5ftest_5fpoint_5ft_19',['stl_opamp_pga_test_point_t',['../group__group__analog__functions.html#structstl__opamp__pga__test__point__t',1,'']]],
+  ['stl_5fopamp_5ftest_5fpoint_5ft_20',['stl_opamp_test_point_t',['../group__group__analog__functions.html#structstl__opamp__test__point__t',1,'']]],
+  ['stl_5fppu_5fentry_5ft_21',['stl_ppu_entry_t',['../group__group__ppu__data__structures.html#structstl__ppu__entry__t',1,'']]],
+  ['stl_5fpwm_5fgatekill_5fpins_5ft_22',['stl_pwm_gatekill_pins_t',['../group__group__pwm__gatekill__functions.html#structstl__pwm__gatekill__pins__t',1,'']]],
+  ['stl_5frram_5fecc_5fstate_5ft_23',['stl_rram_ecc_state_t',['../group__group__rram__ecc__data__structures.html#structstl__rram__ecc__state__t',1,'']]],
+  ['stl_5fsmpu_5fentry_5ft_24',['stl_smpu_entry_t',['../group__group__smpu__data__structures.html#structstl__smpu__entry__t',1,'']]]
 ];

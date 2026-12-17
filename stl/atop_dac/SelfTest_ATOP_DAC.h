@@ -57,7 +57,7 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN)
+#if (defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN)
 
 /** \addtogroup group_atop_dac_macros
  * \{
@@ -109,7 +109,8 @@
 * \return
 * \ref OK_STATUS (0) - All tests passed, ADC results within tolerance <br>
 * \ref ERROR_STATUS (1) - Test failed (ADC result out of tolerance) <br>
-* \ref ERROR_BAD_PARAM (9) - Invalid parameters (bad slice, null pointer, incorrect accuracy) <br>
+* \ref ERROR_BAD_PARAM (9) - Invalid parameters (bad slice, slice not available on the device, null pointer, incorrect
+*  accuracy) <br>
 * \ref MTB_STL_ERROR_TIMEOUT (10) - ADC conversion timed out <br>
 *
 * \note
@@ -121,6 +122,9 @@
 * \note
 * In loopback single-ended mode, DAC and ADC share the same voltage reference,
 * so expected ADC result equals dacVal (1:1 code mapping).
+*
+* \note
+* This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
 *
 * \code
 *
@@ -154,7 +158,7 @@ uint8_t SelfTests_ATOP_DAC(uint32_t adcChannel, uint32_t dacSlice,
 
 /** \} group_atop_dac */
 
-#endif /* CY_IP_MXS40PPSS */
+#endif /* (CY_IP_MXS40PPSS && !COMPONENT_PPCA_DEVICE) || CY_DOXYGEN */
 
 #endif /* SELFTEST_ATOP_DAC_H */
 

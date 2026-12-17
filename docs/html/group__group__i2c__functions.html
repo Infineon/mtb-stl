@@ -95,10 +95,45 @@ $(function(){initNavTree('group__group__i2c__functions.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:gae99f3ddaff7f635026f1f9500fef8692" id="r_gae99f3ddaff7f635026f1f9500fef8692"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gae99f3ddaff7f635026f1f9500fef8692">SelfTest_I2C_Change_Slave_Address</a> (uint8_t new_addr)</td></tr>
+<tr class="memdesc:gae99f3ddaff7f635026f1f9500fef8692"><td class="mdescLeft">&#160;</td><td class="mdescRight">Changes the I2C slave address used by the master transfer configuration.  <br /></td></tr>
 <tr class="memitem:gaba4f2020b2a24b277135ee7a69d26963" id="r_gaba4f2020b2a24b277135ee7a69d26963"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gaba4f2020b2a24b277135ee7a69d26963">SelfTest_I2C_SCB</a> (CySCB_Type *master_base, cy_stc_scb_i2c_context_t *master_context, CySCB_Type *slave_base, cy_stc_scb_i2c_context_t *slave_context, uint8_t *slave_read_buf, uint8_t *slave_write_buf)</td></tr>
 <tr class="memdesc:gaba4f2020b2a24b277135ee7a69d26963"><td class="mdescLeft">&#160;</td><td class="mdescRight">I2C master under test sends data to I2C slave for self test.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="gae99f3ddaff7f635026f1f9500fef8692" name="gae99f3ddaff7f635026f1f9500fef8692"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gae99f3ddaff7f635026f1f9500fef8692">&#9670;&#160;</a></span>SelfTest_I2C_Change_Slave_Address()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTest_I2C_Change_Slave_Address </td>
+          <td>(</td>
+          <td class="paramtype">uint8_t</td>          <td class="paramname"><span class="paramname"><em>new_addr</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Changes the I2C slave address used by the master transfer configuration. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">new_addr</td><td>The new I2C slave address.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Address updated successfully. <br  />
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd></dd></dl>
+<p>Changes the I2C slave address used by the master transfer configuration.</p>
+<p>Summary: Changes the I2C slave address used by the master transfer configuration.</p>
+<p>Parameters: uint8_t new_addr - The new I2C slave address.</p>
+<p>Return: 0 - Address updated successfully.</p>
+<p>Note: </p>
+
+</div>
+</div>
 <a id="gaba4f2020b2a24b277135ee7a69d26963" name="gaba4f2020b2a24b277135ee7a69d26963"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#gaba4f2020b2a24b277135ee7a69d26963">&#9670;&#160;</a></span>SelfTest_I2C_SCB()</h2>
 

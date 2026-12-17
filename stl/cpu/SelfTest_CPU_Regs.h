@@ -46,6 +46,8 @@
 ***************************************/
 #if defined(__ARMCC_VERSION)
 uint8_t SelfTest_CPU_Regs_ARM(void);
+#elif defined(__clang__)
+uint8_t SelfTest_CPU_Regs_LLVM(void);
 #elif defined(__GNUC__)
 uint8_t SelfTest_CPU_Regs_GCC(void);
 #elif defined(__ICCARM__)

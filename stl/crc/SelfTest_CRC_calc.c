@@ -318,4 +318,92 @@ uint16_t SelfTests_CRC16_CCITT(uint32_t BaseAdress, uint16_t len)
 }
 
 
+/*******************************************************************************
+ * Function Name: SelfTests_Fletcher64_ACC
+ *******************************************************************************
+ *
+ * Summary:
+ *  This function calculates the Fletcher-64 checksum of a memory buffer with a
+ *  provided initial checksum value. This is useful when a checksum must be
+ *  continued across multiple blocks or when a known seed must be used.
+ *
+ * Parameters:
+ *  uint64 init_checksum - Initial 64-bit checksum value to use as the starting
+ *  point for A and B.
+ *  uint8 const* buffer - Pointer to the data for which the checksum is
+ *  calculated.
+ *  uint32 len - Length of the data buffer in bytes. Should always be a multiple
+ *  of four.
+ *
+ * Return:
+ *  uint64 checksum - The calculated Fletcher-64 checksum value.
+ *
+ * Note:
+ *  The algorithm maintains two running checksum values: A accumulates the data
+ *  and B accumulates the running A total, which makes the result sensitive to
+ *  byte order and certain common data corruptions.
+ *
+ ******************************************************************************/
+uint64_t SelfTests_Fletcher64_ACC(uint64_t init_checksum, uint8_t const* buffer, uint32_t len)
+{
+    CY_ASSERT((len % 4U) == 0U);
+
+    uint64_t checksum_A = init_checksum & 0xFFFFFFFFU;
+    uint64_t checksum_B = init_checksum >> 32;
+    for (uint32_t b_start = 0; b_start < len; b_start += FLETCHER_64_MAX_BLOCK_BYTES)
+    {
+        uint32_t b_end = b_start + FLETCHER_64_MAX_BLOCK_BYTES;
+        if (b_end > len)
+        {
+            b_end = len;
+        }
+        for (uint32_t i = b_start; i < b_end; i += 4U)
+        {
+            uint32_t doubleWord = buffer[i];
+            doubleWord |= (uint32_t)buffer[i + 1U] << 8;
+            doubleWord |= (uint32_t)buffer[i + 2U] << 16;
+            doubleWord |= (uint32_t)buffer[i + 3U] << 24;
+            checksum_A = checksum_A +  doubleWord;
+            checksum_B = checksum_B + checksum_A;
+        }
+        checksum_A = (checksum_A & 0xFFFFFFFFU) + (checksum_A >> 32);
+        checksum_B = (checksum_B & 0xFFFFFFFFU) + (checksum_B >> 32);
+    }
+    checksum_A = (checksum_A & 0xFFFFFFFFU) + (checksum_A >> 32);
+    checksum_B = (checksum_B & 0xFFFFFFFFU) + (checksum_B >> 32);
+    return (checksum_B << 32) | (checksum_A);
+}
+
+
+/*******************************************************************************
+ * Function Name: SelfTests_Fletcher64
+ *******************************************************************************
+ *
+ * Summary:
+ *  This function calculates the Fletcher-64 checksum for a memory buffer.
+ *  The implementation initializes the checksum with the standard Fletcher-64
+ *  seed value.
+ *
+ * Parameters:
+ *  uint8 const* buffer - Pointer to the data for which the checksum is
+ *  calculated.
+ *  uint32 len - Length of the data buffer in bytes. Should always be a multiple
+ *  of four.
+ *
+ * Return:
+ *  uint64 checksum - The calculated Fletcher-64 checksum value.
+ *
+ * Note:
+ *  The implementation follows the optimized block approach used by the Flash
+ *  self-test: it accumulates up to FLETCHER_64_MAX_BLOCK words per block,
+ *  performs a reduction to 32 bits, and then combines the final A and B sums
+ *  into a 64-bit checksum.
+ *
+ ******************************************************************************/
+uint64_t SelfTests_Fletcher64(uint8_t const* buffer, uint32_t len)
+{
+    return SelfTests_Fletcher64_ACC(FLETCHER64_INIT_VALUE, buffer, len);
+}
+
+
 /* [] END OF FILE */

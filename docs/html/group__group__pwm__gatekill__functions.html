@@ -93,11 +93,69 @@ $(function(){initNavTree('group__group__pwm__gatekill__functions.html','',''); }
 <div class="contents">
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">General Description</h2>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:stl_5Fpwm_5Fgatekill_5Fpins_5Ft_5Fstructstl_5F_5Fpwm_5F_5Fgatekill_5F_5Fpins_5F_5Ft" id="r_stl_5Fpwm_5Fgatekill_5Fpins_5Ft_5Fstructstl_5F_5Fpwm_5F_5Fgatekill_5F_5Fpins_5F_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#structstl__pwm__gatekill__pins__t">stl_pwm_gatekill_pins_t</a></td></tr>
+<tr class="memdesc:structstl__pwm__gatekill__pins__t"><td class="mdescLeft">&#160;</td><td class="mdescRight">Physical PWM output pins used for digital pad readback.  <a href="#structstl__pwm__gatekill__pins__t">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
+Macros</h2></td></tr>
+<tr class="memitem:gac4f5851004ab4df595c620f97aa56374" id="r_gac4f5851004ab4df595c620f97aa56374"><td class="memItemLeft" align="right" valign="top"><a id="gac4f5851004ab4df595c620f97aa56374" name="gac4f5851004ab4df595c620f97aa56374"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>MTB_STL_PWM_LINE_OUT_HIGH</b>&#160;&#160;&#160;(1UL)</td></tr>
+<tr class="memdesc:gac4f5851004ab4df595c620f97aa56374"><td class="mdescLeft">&#160;</td><td class="mdescRight">Expected HIGH level on the main PWM output; omit this bit for LOW. <br /></td></tr>
+<tr class="memitem:gadd6ffb50f6a5bd8f086c8674f652d563" id="r_gadd6ffb50f6a5bd8f086c8674f652d563"><td class="memItemLeft" align="right" valign="top"><a id="gadd6ffb50f6a5bd8f086c8674f652d563" name="gadd6ffb50f6a5bd8f086c8674f652d563"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>MTB_STL_PWM_LINE_COMPL_OUT_HIGH</b>&#160;&#160;&#160;(2UL)</td></tr>
+<tr class="memdesc:gadd6ffb50f6a5bd8f086c8674f652d563"><td class="mdescLeft">&#160;</td><td class="mdescRight">Expected HIGH level on the complementary PWM output; omit this bit for LOW. <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ga9f69214fa6c80a477e74752e05c4c87e" id="r_ga9f69214fa6c80a477e74752e05c4c87e"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga9f69214fa6c80a477e74752e05c4c87e">SelfTest_PWM_GateKill</a> (TCPWM_Type *base, uint32_t cntNum)</td></tr>
-<tr class="memdesc:ga9f69214fa6c80a477e74752e05c4c87e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TCPWM base and CntNum is passed to check whether the counter is stopped or not.  <br /></td></tr>
+<tr class="memdesc:ga9f69214fa6c80a477e74752e05c4c87e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compares two counter values with a 10 ms delay to check for an unchanged counter.  <br /></td></tr>
+<tr class="memitem:gadcd13565aff0a11fe499edea782ee2ce" id="r_gadcd13565aff0a11fe499edea782ee2ce"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gadcd13565aff0a11fe499edea782ee2ce">SelfTest_PWM_GateKill_Outputs</a> (TCPWM_Type *base, uint32_t cntNum, uint32_t expectedLevels, const <a class="el" href="#structstl__pwm__gatekill__pins__t">stl_pwm_gatekill_pins_t</a> *pins)</td></tr>
+<tr class="memdesc:gadcd13565aff0a11fe499edea782ee2ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks stopped-counter stability, both internal PWM outputs and the specified digital pads after application-controlled Kill.  <br /></td></tr>
 </table>
+<hr/><h2 id="header-inline_5Fclasses" class="groupheader">Data Structure Documentation</h2>
+<a name="structstl__pwm__gatekill__pins__t" id="structstl__pwm__gatekill__pins__t"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#structstl__pwm__gatekill__pins__t">&#9670;&#160;</a></span>stl_pwm_gatekill_pins_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">struct stl_pwm_gatekill_pins_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<table class="fieldtable">
+<tr><th colspan="3">Data Fields</th></tr>
+<tr><td class="fieldtype">
+<a id="a668bd8a463111c1c1e276fa88d46f93d" name="a668bd8a463111c1c1e276fa88d46f93d"></a>GPIO_PRT_Type *</td>
+<td class="fieldname">
+linePort</td>
+<td class="fielddoc">
+Main PWM output port, or NULL to skip its pad readback. </td></tr>
+<tr><td class="fieldtype">
+<a id="a99f801d9c8a3299c9554505a63f33f4d" name="a99f801d9c8a3299c9554505a63f33f4d"></a>uint32_t</td>
+<td class="fieldname">
+linePin</td>
+<td class="fielddoc">
+Main output pin number; ignored when linePort is NULL. </td></tr>
+<tr><td class="fieldtype">
+<a id="a5e90d84fbcbd4c5bcf7bf27d5610f249" name="a5e90d84fbcbd4c5bcf7bf27d5610f249"></a>GPIO_PRT_Type *</td>
+<td class="fieldname">
+complPort</td>
+<td class="fielddoc">
+Complementary PWM output port, or NULL to skip its pad readback. </td></tr>
+<tr><td class="fieldtype">
+<a id="aaa25e9a24c5d038adf82517b5dcbb3d7" name="aaa25e9a24c5d038adf82517b5dcbb3d7"></a>uint32_t</td>
+<td class="fieldname">
+complPin</td>
+<td class="fielddoc">
+Complementary output pin number; ignored when complPort is NULL. </td></tr>
+</table>
+
+</div>
+</div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ga9f69214fa6c80a477e74752e05c4c87e" name="ga9f69214fa6c80a477e74752e05c4c87e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ga9f69214fa6c80a477e74752e05c4c87e">&#9670;&#160;</a></span>SelfTest_PWM_GateKill()</h2>
@@ -118,9 +176,9 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The TCPWM base and CntNum is passed to check whether the counter is stopped or not. </p>
-<p>If the counter is not incrementing/decrementing, the PWM output is inactive.</p>
-<dl class="section note"><dt>Note</dt><dd>This test only verifies that the TCPWM counter stopped between the two reads. It does not directly evaluate the actual pin or output state. Functional verification of the pin state is tracked separately.</dd></dl>
+<p>Compares two counter values with a 10 ms delay to check for an unchanged counter. </p>
+<p>The application must apply Kill before calling this function.</p>
+<dl class="section note"><dt>Note</dt><dd>This test only verifies that the TCPWM counter stopped between the two reads. It does not directly evaluate the actual pin or output state.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">base</td><td>The pointer to a TCPWM instance. <br  />
@@ -132,6 +190,56 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>
+
+</div>
+</div>
+<a id="gadcd13565aff0a11fe499edea782ee2ce" name="gadcd13565aff0a11fe499edea782ee2ce"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gadcd13565aff0a11fe499edea782ee2ce">&#9670;&#160;</a></span>SelfTest_PWM_GateKill_Outputs()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTest_PWM_GateKill_Outputs </td>
+          <td>(</td>
+          <td class="paramtype">TCPWM_Type *</td>          <td class="paramname"><span class="paramname"><em>base</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>cntNum</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>expectedLevels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#structstl__pwm__gatekill__pins__t">stl_pwm_gatekill_pins_t</a> *</td>          <td class="paramname"><span class="paramname"><em>pins</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Checks stopped-counter stability, both internal PWM outputs and the specified digital pads after application-controlled Kill. </p>
+<p>Temporarily enables each pad's input buffer and restores its GPIO mode on every return. Output drive, HSIOM routing and PWM configuration are preserved. Kill and recovery remain application-controlled.</p>
+<p>Requires STOP_ON_KILL with immediateKill, a continuously active count clock of at least 100 kHz, and correctly routed pads when provided. Establish activity before Kill; confirm pad transitions when routing coverage is required. Exclusively own the tested resources and prevent concurrent GPIO port configuration updates.</p>
+<p>Allows 100 us of requested stop-polling delays, 10 us for settling, then checks 21 samples at 1 us delay steps. Outputs and pads must settle within that window. Requested delays total 30 to 130 us; register and interrupt overhead add to this. Only short GPIO configuration updates use local critical sections.</p>
+<dl class="section note"><dt>Note</dt><dd>Digital readback does not measure analog voltage or drive strength and can miss changes between samples. Software Kill does not test an external fault route. With no pins provided, only the counter and internal outputs are checked. Where CY_TCPWM_PWM_STATUS_KILL is available, Kill suppression must remain active.</dd></dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">base</td><td>Valid TCPWM instance address. Must not be NULL. </td></tr>
+    <tr><td class="paramname">cntNum</td><td>Valid counter number, including its group offset. </td></tr>
+    <tr><td class="paramname">expectedLevels</td><td>Expected levels (0 to 3) from the intended Kill configuration: bit 0 is main, bit 1 is complementary. Combine <a class="el" href="#gac4f5851004ab4df595c620f97aa56374">MTB_STL_PWM_LINE_OUT_HIGH</a> and <a class="el" href="#gadd6ffb50f6a5bd8f086c8674f652d563">MTB_STL_PWM_LINE_COMPL_OUT_HIGH</a>; zero means LOW/LOW. </td></tr>
+    <tr><td class="paramname">pins</td><td>Optional GPIO descriptor. A NULL port skips that pad and ignores its pin number. NULL pins or both ports NULL selects internal-only verification without GPIO access. Both internal outputs are always checked.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed. <br  />
+ <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - Invalid base, expected levels or a provided pin number. <br  />
+ <a class="el" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> (10) - Counter did not stop within the polling window. <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Counter restarted/changed, an output/pad mismatched, or supported Kill status was inactive. </dd></dl>
 
 </div>
 </div>

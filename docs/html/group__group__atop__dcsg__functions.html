@@ -138,7 +138,9 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed, DCSG comparator functioning correctly <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed (CMP_FLAG mismatch or invalid parameters) <br  />
 </dd></dl>
-<dl class="section note"><dt>Note</dt><dd>The PPCA subsystem must be enabled by calling Cy_PPCA_Enable(PPCA_CNFG) before invoking this function.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The PPCA subsystem must be enabled by calling Cy_PPCA_Enable(PPCA_CNFG) before invoking this function.</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <p>Example usage: </p><div class="fragment"><div class="line">Cy_PPCA_Enable(PPCA_CNFG);</div>
 <div class="line"> </div>
 <div class="line"><span class="comment">// Test Group 0, Slice 0</span></div>

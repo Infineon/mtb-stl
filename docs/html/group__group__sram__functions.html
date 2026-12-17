@@ -139,6 +139,7 @@ Functions</h2></td></tr>
 
 <p>This function performs the self test on a block of RAM. </p>
 <p>It can detect stuck-at faults and direct coupling faults. The RAM tests are destructible in nature, so the function also accepts a temporary buffer that can be used to store/restore memory block under test. The RAM block under test must not overlap with memory that is not supposed to be overwritten for e.g. stack. This kind of situation must be tested at the startup. Because of RAM destructible behavior, it is advisable to disable the interrupts before starting the test.</p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">type</td><td>The type of RAM test to run. </td></tr>
@@ -192,6 +193,7 @@ Functions</h2></td></tr>
 <p>Full SRAM test using March algorithm (assembly implementation, no stack usage during the test). </p>
 <p>Tests the entire RAM range from startAddress to endAddress. The backup area is tested first to ensure its integrity.</p>
 <p>This function is suitable for testing both variable RAM and stack regions because it does not use the stack during the March test execution.</p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">startAddress</td><td>Start of RAM region to test (must be 4-byte aligned).</td></tr>
@@ -213,9 +215,7 @@ All addresses and sizes MUST be 4-byte aligned. Unaligned values may cause HardF
 <dd>
 No runtime parameter validation is performed. Ensure all parameters are valid before calling this function. </dd>
 <dd>
-On devices with D-cache (XMC7000 series), disable the data cache before calling this function. </dd>
-<dd>
-This function is compiler-specific. Supported compilers: GCC_ARM, ARM, and IAR. </dd></dl>
+On devices with D-cache (XMC7000 series), disable the data cache before calling this function. </dd></dl>
 
 </div>
 </div>
@@ -262,6 +262,7 @@ This function is compiler-specific. Supported compilers: GCC_ARM, ARM, and IAR. 
 <p>Tests one block per call for periodic runtime testing. Maintains test progress via currentAddress pointer.</p>
 <p>When currentAddress equals startAddress, the backup area is tested. After testing the last block, currentAddress wraps back to startAddress.</p>
 <p>This function is suitable for testing both variable RAM and stack regions because it does not use the stack during the March test execution.</p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">startAddress</td><td>Start of RAM region to test (must be 4-byte aligned).</td></tr>
@@ -284,9 +285,7 @@ All addresses and sizes MUST be 4-byte aligned. Unaligned values may cause HardF
 <dd>
 No runtime parameter validation is performed. Ensure all parameters are valid before calling this function. </dd>
 <dd>
-On devices with D-cache (XMC7000 series), disable the data cache before calling this function. </dd>
-<dd>
-This function is compiler-specific. Supported compilers: GCC_ARM, ARM, and IAR. </dd></dl>
+On devices with D-cache (XMC7000 series), disable the data cache before calling this function. </dd></dl>
 
 </div>
 </div>

@@ -78,7 +78,6 @@ Usage requirements:
 * Initialize the step variable to `0xFF` before the first call and pass the same variable to every call. The test stores the attempted step in it on pass and on fail. If the pointer is `NULL` or the stored step is invalid, the test returns `ERROR_STATUS` without changing it.
 * If the test returns `ERROR_STATUS`, stop calling it and enter a safe state. Another call would continue with the next step.
 * The test masks interrupts while it runs and restores the caller's PRIMASK value before it returns. The PRIMASK step enables maskable interrupts for a short time, also when they were disabled by the caller.
-* The test is available for the GCC_ARM, ARM, and IAR toolchains.
 * To run the test from RAM, define `STL_CPU_FAST_RUN_FROM_RAM` in the assembler build. The test is then placed in the `.cy_ramfunc` section. On cores with ITCM, define `STL_CPU_FAST_RUN_FROM_ITCM` instead to place it in the `.cy_itcm` section. Don't define both. Check that the linker script copies the selected section to RAM or ITCM; otherwise the test runs from Flash.
 * The PRIMASK, CONTROL, and APSR steps are separate from the `SelfTest_PRIMASK()`, `SelfTest_CONTROL()`, and `SelfTest_APSR()` tests. `SelfTest_CONTROL()` also checks that SPSEL really switches the active stack pointer, and uses its own test stack.
 
@@ -221,6 +220,8 @@ else
 
 This test checks critical startup configuration registers against values saved in nonvolatile memory.
 
+The startup configuration registers self-test is not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices: in the default configuration they cannot access the Flash row that stores the baseline or the clock and I/O registers of the Main core. Run it on the Main core.
+
 The test supports two modes controlled by `STARTUP_CFG_REGS_MODE` in `SelfTest_ConfigRegisters.h`. By default, the library uses `CFG_REGS_TO_FLASH_MODE`.
 
 To switch modes from build settings, define `STARTUP_CFG_REGS_MODE` in your project Makefile defines:
@@ -235,7 +236,7 @@ Store register copies once, then compare on later checks.
 
 For PSOC™ 6 devices, call `SelfTests_Init_StartUp_ConfigReg()` once before running startup-register checks.
 
-PSOC™ 4, PSOC™ Control C3, XMC7000, and XMC5000 devices do not require a call to `SelfTests_Init_StartUp_ConfigReg()`.
+PSOC™ 4, PSOC™ Control C3, PSOC™ Edge E84, XMC7000, and XMC5000 devices do not require a call to `SelfTests_Init_StartUp_ConfigReg()`.
 
 ```c
 /* Initialize Startup Configuration Register self-test */
@@ -250,8 +251,13 @@ On XMC7000 and XMC5000 devices, the register copies are stored in the last two 5
 uint8_t status = OK_STATUS;
 
 /* Save startup register baseline once */
+#if defined(CY_DEVICE_PSE84)
+cy_en_rram_status_t startupCfgSaveStatus = SelfTests_Save_StartUp_ConfigReg();
+if (CY_RRAM_SUCCESS != startupCfgSaveStatus)
+#else
 cy_en_flashdrv_status_t startupCfgSaveStatus = SelfTests_Save_StartUp_ConfigReg();
 if (CY_FLASH_DRV_SUCCESS != startupCfgSaveStatus)
+#endif
 {
     /* Handle nonvolatile save failure */
     status = ERROR_STATUS;
@@ -318,6 +324,19 @@ In `CFG_REGS_CRC_MODE`, `SelfTests_StartUp_ConfigReg()` returns:
 - `PASS_COMPLETE_STATUS` when the calculated CRC matches stored CRC
 - `ERROR_STATUS` if check or storage access fails
 
+### Storage requirement
+
+On PSOC™ Edge E84 devices, configure a dedicated RRAM region with id `stl_startup_regs_nvm` and assign it to a desired domain. The following image shows an example of this region configuration in Device Configurator. The offset, size, and security domain should not be blindly copied from the example, but should be based on the application's needs. The region must be large enough to hold the register values or CRC, and the domain must match the domain of the CPU that runs the self-test.
+
+![Device Configurator RRAM region example for Startup Configuration Registers. It
+edits a memory region with Region id stl_startup_regs_nvm, domain M33_M55 (Domain 4), offset
+0x00062C00, and size 0x00000400 (1 KB).](../images/startup_cfg_regs_rram_config_edit.png)
+![Device Configurator Memory Region view with RRAM region for Startup Configuration Registers](../images/startup_cfg_regs_rram_memory_region.png)
+
+If there is no region with `stl_startup_regs_nvm` id, the self-test may use BSP provided `user_nvm` region if it exists to store registers or a CRC at the end of this region. If neither of these regions exist and there are no explicit overrides for `CONF_REG_RRAM_NVM_ADDR_BASE` and `CONF_REG_RRAM_NVM_SIZE` defines, the self-test will return `ERROR_STATUS`.
+
+On PSOC™ 4, PSOC™ 6, PSOC™ Control C3, XMC7000, and XMC5000 devices, storage is taken from reserved end-of-Flash row(s).
+
 ## FPU register test
 
 The floating-point register self-test validates that the FPU register file can be written and read back correctly.
@@ -330,6 +349,23 @@ uint8_t status = SelfTest_FPU_Registers();
 if (OK_STATUS != status)
 {
     /* Handle FPU register test failure */
+}
+```
+
+## MVE register test
+
+The MVE (M-Profile Vector Extension, also known as Helium) register self-test validates the vector register file of cores that implement MVE, such as the Arm Cortex-M55 core of PSOC™ Edge E84 devices. `SelfTests_MVE()` has no parameters; it runs a checkerboard pattern through the vector instructions `VLDRW`, `VADD`, `VEOR`, `VAND`, and `VMOV` and checks the results.
+
+The test is available when the compiler defines `__ARM_FEATURE_MVE` with a nonzero value, that is, when the application is built for a core with MVE enabled. In any other build `SelfTests_MVE()` returns `ERROR_STATUS`, so call it only from MVE-enabled builds, for example by guarding the call with the same macro. Global interrupts are disabled while the test runs and enabled again before the function returns. The scalar core registers are covered by the CPU register tests.
+
+The following is an example of a self-test for MVE registers:
+
+```c
+uint8_t status = SelfTests_MVE();
+
+if (OK_STATUS != status)
+{
+    /* Handle MVE register test failure */
 }
 ```
 
@@ -358,6 +394,8 @@ The windowed watchdog self-test verifies that the application services the watch
 
 The STL API handles the internal phase management of the windowed watchdog self-test.
 
+The windowed MCWDT self-test is not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices.
+
 The following is an example of a windowed MCWDT self-test call from application code:
 
 ```c
@@ -378,11 +416,11 @@ Do not test pins that are actively driven by external circuits, connected to spe
 The following is an example of a self-test for Digital I/O:
 
 ```c
-/* Pin mask: one element per GPIO port (index 0 = PORT0 … index 13 = PORT13).
+/* Pin mask: one element per GPIO port, IO_PORTS elements (index 0 = PORT0).
  * Each bit corresponds to a pin on that port (bit 2 = pin 2, etc.).
- * Here P13.2 is tested — a free GPIO on KIT_PSC3M6_EVAL.
- * Adapt the array size and bit position for your target board. */
-static uint8_t pinToTest[14] = {[13] = 0x04u };  /* P13.2 */
+ * APP_IO_TEST_PORT and APP_IO_TEST_PIN are defined by the application for a free GPIO
+ * of the board, for example P13.2: #define APP_IO_TEST_PORT (13U), #define APP_IO_TEST_PIN (2U) */
+static uint8_t pinToTest[IO_PORTS] = {[APP_IO_TEST_PORT] = (uint8_t)(1U << APP_IO_TEST_PIN) };
 
 /* Set the custom pin mask */
 SelfTest_IO_SetPinMask(pinToTest);

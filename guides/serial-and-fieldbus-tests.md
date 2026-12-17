@@ -11,7 +11,7 @@ The I2C SCB self-test validates a master/slave communication path using a dedica
 In the Device Configurator, enable two I2C SCB instances and wire them together:
 
 - One instance in master mode and one instance in slave mode. Give each an alias of your choice; the application code must reference the same names. This guide uses `CYBSP_DUT_I2C_MASTER` and `CYBSP_DUT_I2C_SLAVE` as examples.
-- Set the slave instance address to `0x08`. The self-test always addresses the fixed `I2C_SLAVE_ADDR` (`0x08`, defined in `SelfTest_I2C_SCB.h`) from the master, so the slave must answer at that address.
+- Set the slave instance address to `0x08`, the address the self-test uses by default. To use another address, see "Using a custom slave address" below.
 - The data rate is not constrained by the self-test; use any standard I2C rate. The master drives the bus, and each transfer is a single byte that must complete within the internal guard time.
 - Wire the two instances together externally: connect SDA to SDA and SCL to SCL, and add pull-up resistors on both lines.
 
@@ -37,6 +37,8 @@ static void I2C_Slave_Isr(void)
     Cy_SCB_I2C_Interrupt(CYBSP_DUT_I2C_SLAVE_HW, &i2cSlaveContext);
 }
 ```
+
+Make sure interrupts are enabled and have high enough priority. For PSOC™ Edge devices in order to enable handling interrupts in non-secure consider using `NVIC_SetTargetState()` in secure application.
 
 ### Application-side test sequence
 
@@ -106,6 +108,42 @@ __enable_irq();
 
 /* Run the master/slave self-test until it completes. Each call sends one byte
  * and verifies the slave returned its 1's complement. */
+while (OK_STATUS == status)
+{
+    status = SelfTest_I2C_SCB(CYBSP_DUT_I2C_MASTER_HW, &i2cMasterContext,
+                              CYBSP_DUT_I2C_SLAVE_HW, &i2cSlaveContext,
+                              i2cSlaveReadBuffer, i2cSlaveWriteBuffer);
+    if (PASS_COMPLETE_STATUS == status)
+    {
+        /* I2C self-test passed */
+        break;
+    }
+    else if (PASS_STILL_TESTING_STATUS == status)
+    {
+        /* Continue testing */
+        status = OK_STATUS;
+    }
+    else
+    {
+        /* Handle I2C self-test failure (check wiring and pull-up resistors) */
+    }
+}
+```
+
+### Using a custom slave address
+
+The self-test master addresses the slave at `0x08` by default. To use another 7-bit right-justified address, for example because `0x08` is already used by another device on the same bus, set the same address on the slave instance and pass it to `SelfTest_I2C_Change_Slave_Address()` before the first `SelfTest_I2C_SCB()` call. The new address stays in effect for all following `SelfTest_I2C_SCB()` calls until it is changed again.
+
+Set the address on the slave instance either in the Device Configurator or at run time with `Cy_SCB_I2C_SlaveSetAddress()`. The following example reuses the instances initialized in the previous example and sets the address at run time:
+
+```c
+/* Any valid 7-bit address that no other device on the bus uses. */
+const uint8_t customAddr = 0x2AU;
+
+/* The slave instance answers to the new address and the master side of the self-test addresses it. */
+Cy_SCB_I2C_SlaveSetAddress(CYBSP_DUT_I2C_SLAVE_HW, customAddr);
+uint8_t status = SelfTest_I2C_Change_Slave_Address(customAddr);
+
 while (OK_STATUS == status)
 {
     status = SelfTest_I2C_SCB(CYBSP_DUT_I2C_MASTER_HW, &i2cMasterContext,

@@ -91,7 +91,7 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if (defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN))
+#if ((defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN))
 
 /**
  * \addtogroup group_atop_adc_filter_macros
@@ -152,6 +152,8 @@
 * restored on return so the test can be interleaved with normal use of the other
 * ADC groups.
 *
+* \note This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * \param adcGroup
 * ADC group selector. One of \ref ATOP_ADC_FILTER_GROUP_0
 * .. \ref ATOP_ADC_FILTER_GROUP_3.
@@ -174,7 +176,7 @@ uint8_t SelfTest_ATOP_ADC_Filter(uint8_t adcGroup, uint8_t testMask);
 
 /** \} group_atop_adc_filter_functions */
 
-#endif /* (defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN)) */
+#endif /* ((defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN)) */
 
 #endif /* !defined(SELFTEST_ATOP_ADC_FILTER_H) */
 

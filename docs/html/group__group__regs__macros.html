@@ -103,6 +103,10 @@ Macros</h2></td></tr>
 <tr class="memitem:gae39aee4445ac321eeca783978f06f244" id="r_gae39aee4445ac321eeca783978f06f244"><td class="memItemLeft" align="right" valign="top"><a id="gae39aee4445ac321eeca783978f06f244" name="gae39aee4445ac321eeca783978f06f244"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>STARTUP_CFG_REGS_MODE</b>&#160;&#160;&#160;<a class="el" href="#ga2aeac2e023fc55dd3baae6985f6c7231">CFG_REGS_TO_FLASH_MODE</a></td></tr>
 <tr class="memdesc:gae39aee4445ac321eeca783978f06f244"><td class="mdescLeft">&#160;</td><td class="mdescRight">Select which mode to use (CFG_REGS_TO_FLASH_MODE or CFG_REGS_CRC_MODE) <br /></td></tr>
+<tr class="memitem:ga567f3d4ee787968f05ccfbd8e068d0de" id="r_ga567f3d4ee787968f05ccfbd8e068d0de"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga567f3d4ee787968f05ccfbd8e068d0de">CONF_REG_RRAM_NVM_ADDR_BASE</a>&#160;&#160;&#160;(0u)</td></tr>
+<tr class="memdesc:ga567f3d4ee787968f05ccfbd8e068d0de"><td class="mdescLeft">&#160;</td><td class="mdescRight">User-overridable base address of the RRAM region used for PSOC Edge E84 devices startup configuration register persistence.  <br /></td></tr>
+<tr class="memitem:ga83f4f7d2e0cb7f5578be3d1d827e280c" id="r_ga83f4f7d2e0cb7f5578be3d1d827e280c"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga83f4f7d2e0cb7f5578be3d1d827e280c">CONF_REG_RRAM_NVM_SIZE</a>&#160;&#160;&#160;(0u)</td></tr>
+<tr class="memdesc:ga83f4f7d2e0cb7f5578be3d1d827e280c"><td class="mdescLeft">&#160;</td><td class="mdescRight">User-overridable size, in bytes, of the RRAM region used for PSOC Edge E84 devices startup configuration register persistence.  <br /></td></tr>
 <tr class="memitem:gaa22c2704281ae007c6abea45bae2c889" id="r_gaa22c2704281ae007c6abea45bae2c889"><td class="memItemLeft" align="right" valign="top"><a id="gaa22c2704281ae007c6abea45bae2c889" name="gaa22c2704281ae007c6abea45bae2c889"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>CRC_STARTUP_SEMAPHORE</b>&#160;&#160;&#160;(0x5Au)</td></tr>
 <tr class="memdesc:gaa22c2704281ae007c6abea45bae2c889"><td class="mdescLeft">&#160;</td><td class="mdescRight">The first byte to store before storing CRC. <br /></td></tr>
@@ -128,6 +132,42 @@ Macros</h2></td></tr>
 
 <p>Stores duplicates of registers to nonvolatile storage and compares duplicates with registers. </p>
 <p>Registers can be restored in this mode. </p>
+
+</div>
+</div>
+<a id="ga567f3d4ee787968f05ccfbd8e068d0de" name="ga567f3d4ee787968f05ccfbd8e068d0de"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga567f3d4ee787968f05ccfbd8e068d0de">&#9670;&#160;</a></span>CONF_REG_RRAM_NVM_ADDR_BASE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define CONF_REG_RRAM_NVM_ADDR_BASE&#160;&#160;&#160;(0u)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>User-overridable base address of the RRAM region used for PSOC Edge E84 devices startup configuration register persistence. </p>
+<p>When this macro is not defined by the application, the generated stl_startup_regs_nvm region is selected if it is available; otherwise, the generated user_nvm region is used. The register copies or CRC record are stored at the end of the selected region.</p>
+<dl class="section note"><dt>Note</dt><dd>Applicable only for PSOC Edge E84 devices. </dd></dl>
+
+</div>
+</div>
+<a id="ga83f4f7d2e0cb7f5578be3d1d827e280c" name="ga83f4f7d2e0cb7f5578be3d1d827e280c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga83f4f7d2e0cb7f5578be3d1d827e280c">&#9670;&#160;</a></span>CONF_REG_RRAM_NVM_SIZE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define CONF_REG_RRAM_NVM_SIZE&#160;&#160;&#160;(0u)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>User-overridable size, in bytes, of the RRAM region used for PSOC Edge E84 devices startup configuration register persistence. </p>
+<p>When this macro is not defined by the application, the size is selected from the generated stl_startup_regs_nvm or user_nvm region.</p>
+<dl class="section note"><dt>Note</dt><dd>Applicable only for PSOC Edge E84 devices. </dd></dl>
 
 </div>
 </div>

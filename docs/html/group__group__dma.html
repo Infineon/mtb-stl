@@ -105,6 +105,13 @@ More Information</h1>
  4) The destination block is verified to contain the correct pattern (shown below with the lowest
     address first):
     ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000…
+
+ On PSoC Edge family builds, a minimal-parameter overload of
+ SelfTest_DMA_DW() is provided instead: descriptors,
+ descriptor/channel configuration and data buffers are fixed and
+ internal to the self-test module, and the per-channel software
+ trigger is used to start the transfer (no trigger multiplexer line
+ is required).
 </pre> <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-groups" class="groupheader"><a id="groups" name="groups"></a>
 API Reference</h2></td></tr>

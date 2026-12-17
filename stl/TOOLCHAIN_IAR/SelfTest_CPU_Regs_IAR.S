@@ -1,6 +1,7 @@
 /*******************************************************************************
 * File Name: SelfTest_CPU_Regs_IAR.s
-* Version 2.0
+*
+* Version: 2.0
 *
 * Description: This file contains functions to perform CPU register self test
 *  using March method.
@@ -14,6 +15,7 @@
 *  PSoC 4100S Plus 256k Device
 *  PSoC 4100S Max Device
 *  PSoC 4500S Device
+*  PSoC Edge Device
 *******************************************************************************
 * (c) 2023-2026, Infineon Technologies AG, or an affiliate of Infineon
 * Technologies AG. All rights reserved.

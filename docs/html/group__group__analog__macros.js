@@ -18,6 +18,18 @@ var group__group__analog__macros =
     [ "ANALOG_ADC_SAR_RESULT1", "group__group__analog__macros.html#ga468908e63532ae9c69e42542debdb11b", null ],
     [ "ANALOG_ADC_SAR_RESULT2", "group__group__analog__macros.html#ga3347a11ed6fd2222e02cf765e20ddceb", null ],
     [ "ADC_TEST_CON_TIME_uS", "group__group__analog__macros.html#ga59e0bbd70bf5450a516945ee682c7432", null ],
+    [ "SELFTEST_AUTANALOG_SAR_INPUT_GPIO", "group__group__analog__macros.html#gaa20dc79700f4b9207c733e349c3f0f99", null ],
+    [ "SELFTEST_AUTANALOG_SAR_INPUT_MUX", "group__group__analog__macros.html#ga6e85037abe2c86664114b7468ca17fe9", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_NUM", "group__group__analog__macros.html#gabb68638ac3c0f963e8f36512db34eda6", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_TEST_POINTS", "group__group__analog__macros.html#ga7283b8a7b37f419b984eb766c59a5956", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_DAC_CODE", "group__group__analog__macros.html#ga14a79dcb88e874a586b08bd227fccde5", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_DAC_CODE_HIGH", "group__group__analog__macros.html#gaf4fadb7777dde872005fac2aacc2b894", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_DAC_MAX_CODE", "group__group__analog__macros.html#gaa6f569863a525974095c49119adb4bfd", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_PGA_2X_EXPECTED_COUNTS", "group__group__analog__macros.html#ga0c1cbd024d9e3df31d29d2a313604926", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_PGA_4X_EXPECTED_COUNTS", "group__group__analog__macros.html#ga88e4cfaa6761a019c1b5b1ffed2e28b0", null ],
+    [ "SELFTEST_AUTANALOG_OPAMP_PGA_ACCURACY_PERCENT", "group__group__analog__macros.html#ga3633c9cdde5b553d2c9db1b76cb48274", null ],
+    [ "SELFTEST_AUTANALOG_PTCOMP_NUM", "group__group__analog__macros.html#ga004d3efaf6492ae6846bc0cf8b174642", null ],
+    [ "SELFTEST_AUTANALOG_DAC_NUM", "group__group__analog__macros.html#gaf8528dd20131cb4ab3d1d3b5a3ab4a3d", null ],
     [ "ANALOG_COMP_RESULT1", "group__group__analog__macros.html#ga0597ef983520beca3d1209a51cc1305e", null ],
     [ "ANALOG_COMP_RESULT2", "group__group__analog__macros.html#ga1db4cb2b30e107bf735de53b5c16788c", null ]
 ];

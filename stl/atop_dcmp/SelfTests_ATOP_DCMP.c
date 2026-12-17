@@ -60,6 +60,8 @@ static const bool stlAtopDcmp_expectedResults[] = { (bool)1, (bool)0, (bool)0 };
 #define STL_DCMP_ADC_GAIN_CORRECTION (1024U)
 #define STL_DCMP_ADC_OFFET (0U)
 #define STL_DCMP_ADC_TIMEOUT_US (100U)
+/* Delay after the trigger before polling busy: the busy status can lag the trigger */
+#define STL_DCMP_ADC_TRIG_SETTLE_US (10U)
 /*******************************************************************************
 * Function Name: SelfTests_ATOP_DCMP
 ********************************************************************************
@@ -125,11 +127,6 @@ uint8_t SelfTests_ATOP_DCMP(ATOPSS_ADC_TYPE* adcBase, ATOPSS_DCMP_TYPE* dcmpBase
     {
         status = MTB_STL_ERROR_TIMEOUT;
     }
-    else
-    {
-        /* Reset timeout */
-        timeout = STL_DCMP_ADC_TIMEOUT_US;
-    }
 
     for (uint8_t testIndex = 0U; testIndex < DCMP_TEST_NUM_VALUES; testIndex++)
     {
@@ -139,7 +136,9 @@ uint8_t SelfTests_ATOP_DCMP(ATOPSS_ADC_TYPE* adcBase, ATOPSS_DCMP_TYPE* dcmpBase
         }
         Cy_PPCA_ADC_Write_Test_data(adcBase, stlAtopDcmp_testValues[testIndex]);
         Cy_PPCA_ADC_Trigger(adcBase, channelMask);
+        Cy_SysLib_DelayUs(STL_DCMP_ADC_TRIG_SETTLE_US);
 
+        timeout = STL_DCMP_ADC_TIMEOUT_US;
         while (Cy_PPCA_ADC_Is_ADC_Busy(adcBase) && (timeout > 0U))
         {
             Cy_SysLib_DelayUs(1U);

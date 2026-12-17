@@ -189,7 +189,7 @@ void WdtInterruptHandler(void)
 
 #endif /* if (defined (CY_IP_MXS40SRSS) && (CY_IP_MXS40SRSS_VERSION >= 2)) */
 
-#if defined(CY_IP_MXS40SSRSS)
+#if defined(CY_IP_MXS40SSRSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 /* Lower limit (ticks). Service before this threshold triggers SWWDTx system reset (~0.610 s at 32.8 kHz nominal). */
 #define STL_MCWDT_LOWER_LIMIT           (20000u)
@@ -441,6 +441,6 @@ static void McwdtInterruptHandler(void)
 }
 
 
-#endif /* defined(CY_IP_MXS40SSRSS) */
+#endif /* defined(CY_IP_MXS40SSRSS) && !defined(COMPONENT_PPCA_DEVICE) */
 
 /* [] END OF FILE */

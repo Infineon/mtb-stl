@@ -38,6 +38,105 @@
 #if (defined (CY_IP_M4CPUSS_DMA) || defined (CY_IP_MXDW) || defined (CY_IP_M7CPUSS_DMA))
 #include "SelfTest_DMA_DW.h"
 
+#if defined(SELFTEST_PSE8X_FAMILY)
+/** Structure to hold a channel's saved HW configuration for restore after the
+ *  test. This lets SelfTest_DMA_DW() run on a channel the caller has already
+ *  configured (but left idle/disabled), without permanently disturbing that
+ *  configuration. */
+typedef struct
+{
+    uint32_t chCtl;                           /* Raw CH_CTL (priority/enable/etc.) */
+    uint32_t chIdx;                           /* Raw CH_IDX (x/y loop indices) */
+    cy_stc_dma_descriptor_t* descriptor;      /* Descriptor pointer from CH_CURR */
+    uint32_t interruptMask;                   /* CH_INTR_MASK */
+} stc_dma_dw_saved_channel_state_t;
+
+static void STL_DMA_DW_SaveChannelState(DW_Type* base, uint32_t channel,
+                                        stc_dma_dw_saved_channel_state_t* state)
+{
+    state->chCtl = DW_CH_CTL(base, channel);
+    state->chIdx = DW_CH_IDX(base, channel);
+    state->descriptor = Cy_DMA_Channel_GetCurrentDescriptor(base, channel);
+    state->interruptMask = Cy_DMA_Channel_GetInterruptMask(base, channel);
+}
+
+
+static void STL_DMA_DW_RestoreChannelState(DW_Type* base, uint32_t channel,
+                                           const stc_dma_dw_saved_channel_state_t* state)
+{
+    /* Disable first so descriptor/index restore applies to an idle channel. */
+    Cy_DMA_Channel_Disable(base, channel);
+    Cy_DMA_Channel_SetDescriptor(base, channel, state->descriptor);
+    DW_CH_IDX(base, channel) = state->chIdx;
+    Cy_DMA_Channel_SetInterruptMask(base, channel, state->interruptMask);
+    DW_CH_CTL(base, channel) = state->chCtl;
+}
+
+
+static cy_stc_dma_descriptor_t descriptor0_base;
+static cy_stc_dma_descriptor_t descriptor1_base;
+
+static const cy_stc_dma_descriptor_config_t des0_config_base =
+{
+    .retrigger       = CY_DMA_RETRIG_IM,
+    .interruptType   = CY_DMA_1ELEMENT,
+    .triggerOutType  = CY_DMA_1ELEMENT,
+    .channelState    = CY_DMA_CHANNEL_ENABLED,
+    .triggerInType   = CY_DMA_DESCR_CHAIN,
+    .dataSize        = CY_DMA_WORD,
+    .srcTransferSize = CY_DMA_TRANSFER_SIZE_WORD,
+    .dstTransferSize = CY_DMA_TRANSFER_SIZE_WORD,
+    .descriptorType  = CY_DMA_1D_TRANSFER,
+    .srcAddress      = NULL,
+    .dstAddress      = NULL,
+    .srcXincrement   = 1,
+    .dstXincrement   = 1,
+    .xCount          = 16,
+    .srcYincrement   = 0,
+    .dstYincrement   = 0,
+    .yCount          = 1,
+    .nextDescriptor  = &descriptor1_base,
+};
+
+static const cy_stc_dma_descriptor_config_t des1_config_base =
+{
+    .retrigger       = CY_DMA_RETRIG_IM,
+    .interruptType   = CY_DMA_1ELEMENT,
+    .triggerOutType  = CY_DMA_1ELEMENT,
+    .channelState    = CY_DMA_CHANNEL_ENABLED,
+    .triggerInType   = CY_DMA_DESCR_CHAIN,
+    .dataSize        = CY_DMA_BYTE,
+    .srcTransferSize = CY_DMA_TRANSFER_SIZE_DATA,
+    .dstTransferSize = CY_DMA_TRANSFER_SIZE_DATA,
+    .descriptorType  = CY_DMA_2D_TRANSFER,
+    .srcAddress      = NULL,
+    .dstAddress      = NULL,
+    .srcXincrement   = 1,
+    .dstXincrement   = 1,
+    .xCount          = 3,
+    .srcYincrement   = 3,
+    .dstYincrement   = 3,
+    .yCount          = 22,
+    .nextDescriptor  = NULL,
+};
+
+static const cy_stc_dma_channel_config_t channelConfig_base =
+{
+    .descriptor  = &descriptor0_base,
+    .preemptable = false,
+    .priority    = 3,
+    .enable      = false,
+    .bufferable  = false,
+};
+
+static cy_stc_dma_descriptor_t* descriptor0 = &descriptor0_base;
+static cy_stc_dma_descriptor_t* descriptor1 = &descriptor1_base;
+static const cy_stc_dma_descriptor_config_t* des0_config = &des0_config_base;
+static const cy_stc_dma_descriptor_config_t* des1_config = &des1_config_base;
+static cy_stc_dma_channel_config_t const* channelConfig = &channelConfig_base;
+
+#endif /* if defined(SELFTEST_PSE8X_FAMILY) */
+
 #ifndef ERRORINJECTION_H
 #define ERRORINJECTION_H
 #include "SelfTest_ErrorInjection.h"
@@ -129,64 +228,41 @@ static uint32_t stlDmaDw_dataDst0[16];
 static uint8_t stlDmaDw_dataDst1[66];
 #endif /* if (CY_CPU_CORTEX_M7) && defined (ENABLE_CM7_DATA_CACHE) */
 
-
-/*******************************************************************************
-* Function Name: SelfTest_DMA_DW
-****************************************************************************//**
-*
-* This function writes a pattern (66 bytes) to the destination using the DMA, and
-* the destination block is verified to contain the correct pattern.
-*
-*
-* \param base
-* The pointer to the hardware DMA block.<br>
-* \param channel
-* The channel number.
-* \param descriptor0
-* The descriptor to associate with the channel (transfer 0's to destination).
-* \param descriptor1
-* The descriptor to associate with the channel (transfer pattern to destination).
-* \param des0_config
-* The configuration structure with all initialization information for the descriptor.
-* \param des1_config
-* The configuration structure with all initialization information for the descriptor.
-* \param channelConfig
-* The structure that contains the initialization information for the channel.
-* \param trigLine
-* The input of the trigger mux.
-* -> Bit 30 represents if the signal is an input/output. When this bit is set, the trigger
-*  activation is for an output trigger from the trigger multiplexer. When this bit is reset,
-*  the trigger activation is for an input trigger to the trigger multiplexer. <br>
-* -> Bits 12:8 represent the trigger group selection. <br>
-* -> For the output trigger line (bit 30 is set): For PERI_ver1: <br>
-* -> Bits 6:0 select the output trigger number in the trigger group. For PERI_ver2: <br>
-* -> Bits 7:0 select the output trigger number in the trigger group. In case of input trigger line
-*  (bit 30 is unset): <br>
-* -> Bits 7:0 select the input trigger signal for the trigger multiplexer  <br>
-*
-*
-* \note
-* Applicable only for PSOC 61 Programmable Line, PSOC 62 Performance Line, PSOC Control C3,
-* XMC7000 and XMC5000 devices.
-*
-*
-* \return
-*  0 - Test passed <br>
-*  1 - Test failed
-*
-*******************************************************************************/
-uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel, cy_stc_dma_descriptor_t* descriptor0,
+#if !defined(SELFTEST_PSE8X_FAMILY)
+uint8_t SelfTest_DMA_DW(DW_Type* base,
+                        uint32_t channel,
+                        cy_stc_dma_descriptor_t* descriptor0,
                         cy_stc_dma_descriptor_t* descriptor1,
                         const cy_stc_dma_descriptor_config_t* des0_config,
                         const cy_stc_dma_descriptor_config_t* des1_config,
                         cy_stc_dma_channel_config_t const* channelConfig,
                         uint32_t trigLine)
+#else /* if !defined(SELFTEST_PSE8X_FAMILY) */
+uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel)
+#endif /* if !defined(SELFTEST_PSE8X_FAMILY) */
 {
     uint8_t ret = ERROR_STATUS;
-    uint32_t interruptStatus;
+    uint32_t interruptStatus = 0UL;
     uint32_t guardCnt = 0UL;
     cy_en_dma_status_t dmaStatus = CY_DMA_SUCCESS;
+    #if !defined(SELFTEST_PSE8X_FAMILY)
     cy_en_trigmux_status_t trigStatus = CY_TRIGMUX_SUCCESS;
+    #endif
+
+    #if defined(SELFTEST_PSE8X_FAMILY)
+    if (!CY_DMA_IS_CH_NR_VALID(base, channel))
+    {
+        return ERROR_BAD_PARAM;
+    }
+
+    if (Cy_DMA_Channel_IsEnabled(base, channel) || (0UL != Cy_DMA_Channel_GetInterruptStatus(base, channel)))
+    {
+        return ERROR_BAD_PARAM;
+    }
+
+    stc_dma_dw_saved_channel_state_t savedState;
+    STL_DMA_DW_SaveChannelState(base, channel, &savedState);
+    #endif /* if defined(SELFTEST_PSE8X_FAMILY) */
 
     (void)memset(stlDmaDw_dataDst0, 0xAA, sizeof(stlDmaDw_dataDst0));
     (void)memset(stlDmaDw_dataDst1, 0, sizeof(stlDmaDw_dataDst1));
@@ -220,17 +296,25 @@ uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel, cy_stc_dma_descriptor_t
 
     if (CY_DMA_SUCCESS == dmaStatus)
     {
+        #if defined(SELFTEST_PSE8X_FAMILY)
+        Cy_DMA_Channel_ClearInterrupt(base, channel);
+        #endif
         Cy_DMA_Channel_Enable(base, channel);
-
-        /* Enable DMA */
         Cy_DMA_Enable(base);
 
+        #if defined(SELFTEST_PSE8X_FAMILY)
+        Cy_DMA_Channel_SetSWTrigger(base, channel);
+        #else
         trigStatus = Cy_TrigMux_SwTrigger((uint32_t)trigLine, CY_TRIGGER_TWO_CYCLES);
+        #endif
     }
 
+    #if defined(SELFTEST_PSE8X_FAMILY)
+    if (CY_DMA_SUCCESS == dmaStatus)
+    #else
     if ((CY_DMA_SUCCESS == dmaStatus) && (CY_TRIGMUX_SUCCESS == trigStatus))
+    #endif
     {
-        /* Wait for DMA transfer completion with timeout */
         do
         {
             Cy_SysLib_DelayUs(1u);
@@ -261,8 +345,16 @@ uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel, cy_stc_dma_descriptor_t
                     ret = OK_STATUS;
                 }
             }
+
+            #if defined(SELFTEST_PSE8X_FAMILY)
+            Cy_DMA_Channel_ClearInterrupt(base, channel);
+            #endif
         }
     }
+
+    #if defined(SELFTEST_PSE8X_FAMILY)
+    STL_DMA_DW_RestoreChannelState(base, channel, &savedState);
+    #endif
 
     return ret;
 }
@@ -270,4 +362,5 @@ uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel, cy_stc_dma_descriptor_t
 
 #endif /* ifndef ERRORINJECTION_H */
 #endif /* CY_IP_M4CPUSS_DMA || CY_IP_MXDW || CY_IP_M7CPUSS_DMA */
+
 /* [] END OF FILE */

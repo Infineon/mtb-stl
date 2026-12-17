@@ -6,7 +6,7 @@ This guide covers ADC, DAC, OPAMP, LPCOMP, and mixed-signal processing self-test
 
 ### ADC TrigIn test
 
-For MCPASS v3 devices, the supported ADC API in the device support matrix is `SelfTests_ADC_TrigIn()`.
+For MCPASS v3 devices, the supported ADC API is `SelfTests_ADC_TrigIn()`.
 
 The HPPASS internal CSG DAC drives the SAR input so no external stimulus is needed. The test exercises two voltage points (VDDA/3 and 2×VDDA/3) against fixed 12-bit expected results; both must fall within `ANALOG_ADC_ACURACCY` counts (default 100) to pass.
 
@@ -213,6 +213,72 @@ if (OK_STATUS == status)
 }
 ```
 
+### Autonomous Analog (LPPASS) DAC test
+
+**Applies to:** devices with the LPPASS Autonomous Analog block (for example PSOC™ Edge E84). The API is available when `CLASSB_SELF_TEST_DAC` is defined.
+
+`SelfTests_DAC()` tests one of the LPPASS DACs, selected at run time with `dac_idx`, through an internal, fully on-chip signal path. The caller's `expected_res` is written to the selected DAC and read back to catch a DAC fault. The same value is compared with the SAR ADC result of the DAC output within `accuracy`. No external connection is required.
+
+`internal DAC0 -> SAR MUX0 channel -> conversion result`
+`internal DAC1 -> SAR MUX1 channel -> conversion result`
+
+The DAC and SAR MUX channel have the same index (DAC0 - MUX0, DAC1 - MUX1). Run the test once for each DAC (`0` to `SELFTEST_AUTANALOG_DAC_NUM - 1`) and with at least two codes to cover the low and high part of the range. An out-of-range `dac_idx` returns `ERROR_BAD_PARAM` without touching the block and sets `measured` to -1.
+
+#### The test is intrusive
+
+The test works exactly like the Autonomous Analog ADC test: the library owns a private Autonomous Analog configuration, so no Device Configurator setup is needed for the test, and every call disables and clears the whole block, loads the test configuration, runs the measurement, disables the block again and, if `user_setup` is not NULL, re-initializes it with the application configuration. The same obligations apply to the application:
+
+- Stop using the block before the call: Autonomous Controller, DAC outputs, opamps, SAR conversions, FIFO and DMA transfers, and the LPPASS/FIFO interrupts. Accessing LPPASS registers while the block is disabled can cause a bus fault.
+- Put the signals driven by the block into a safe state, because the DAC output is dropped for the duration of the test.
+- Make sure no other core or task uses the block while the test runs.
+- Re-apply anything that `user_setup` does not contain after the call (see the Autonomous Analog (LPPASS) ADC test section below).
+
+The call blocks for several milliseconds (DAC/SAR settling). Call it from a background context, not from an interrupt handler.
+
+#### Application-owned values
+
+| Value | Description |
+| --- | --- |
+| `dac_idx` | The DAC under test: 0 to `SELFTEST_AUTANALOG_DAC_NUM - 1`. |
+| `expected_res` | The 12-bit DAC code to write (0 to 4095), which is also the expected SAR result in counts. |
+| `accuracy` | Allowed deviation in counts (`ANALOG_ADC_ACCURACY`). |
+| `user_setup` | The application Autonomous Analog configuration to restore after the test, for example the generated `autonomous_analog_init`. NULL leaves the block disabled. When provided, the block must be enabled at the call so its interrupt masks can be read. |
+
+`measured` receives the measured SAR counts, or a negative diagnostic code when no result was obtained: -1 not run, -2 the block did not power down, -3 configuration load failed, -4 DAC read-back mismatch, -5 Autonomous Controller did not reach the DAC state or did not stop, -6 no new conversion result within the timeout, -7 the user configuration could not be restored. May be NULL.
+
+The function returns `OK_STATUS` when the DAC read-back matches, the SAR result is within `accuracy`, and (when `user_setup` is not NULL) the application configuration was restored; `ERROR_BAD_PARAM` when `dac_idx` is out of range; otherwise `ERROR_STATUS`.
+
+```c
+/* The SAR result is expected to equal the DAC code. Verify the values on the target during
+ * bring-up. */
+#define STL_DAC_AUTANALOG_DAC_IDX           (0U)
+#define STL_DAC_AUTANALOG_EXPECTED_COUNTS   (2048)
+#define STL_DAC_AUTANALOG_ACCURACY_COUNTS   (12)
+```
+
+The following is an example of an Autonomous Analog DAC self-test that checks DAC0 at one code. Repeat the call for each DAC and code the application needs to cover:
+
+```c
+uint8_t status;
+int32_t measured = -1;
+
+/* Stop the application's use of the block: Autonomous Controller, DAC outputs, opamps,
+ * SAR conversions, FIFO/DMA transfers and LPPASS interrupts. */
+
+/* The block is re-initialized with autonomous_analog_init after the call. */
+status = SelfTests_DAC(STL_DAC_AUTANALOG_DAC_IDX, STL_DAC_AUTANALOG_EXPECTED_COUNTS,
+                       STL_DAC_AUTANALOG_ACCURACY_COUNTS, &measured, &autonomous_analog_init);
+if (OK_STATUS != status)
+{
+    /* Handle DAC test failure; measured is negative if no result was obtained */
+}
+
+/* Re-apply what is neither in autonomous_analog_init nor an interrupt mask (run-time DAC
+ * samples and drive modes), restart the Autonomous Controller and resume DMA processing. */
+```
+
+The application configuration is restored as described for the Autonomous Analog ADC test: the block and FIFO interrupt masks are saved before the test and written back after `Cy_AutAnalog_Init(user_setup)`. The state of the Autonomous Controller is not restored, so the application has to start it again, together with anything else that `user_setup` does not contain.
+
 ### Generic ADC example
 
 Analog tests verify ADC and comparator functionality by comparing measured values against known reference voltages.
@@ -294,6 +360,81 @@ if (OK_STATUS == status)
 }
 ```
 
+### Autonomous Analog (LPPASS) ADC test
+
+**Applies to:** devices with the LPPASS Autonomous Analog block (for example PSOC™ Edge E84). The API is available when `CLASSB_SELF_TEST_ADC` is defined.
+
+`SelfTests_ADC()` tests the SAR ADC with an internal, fully on-chip signal path: DAC0 drives the SAR ADC MUX0 channel through the LPPASS Autonomous Analog block in continuous scan mode. The caller's `expected_res` is written to DAC0 and read back to catch a DAC fault, and the same value is compared with the SAR MUX0 conversion result within `accuracy`. The signal chain is internal, so no external connection is required.
+
+`internal DAC0 -> SAR MUX0 channel -> conversion result`
+
+#### The test is intrusive
+
+The library owns a private Autonomous Analog configuration, so no Device Configurator setup is needed for the test. Each call:
+
+1. Disables and clears the whole Autonomous Analog block.
+2. Loads the test configuration (DAC0, SAR 0 MUX0, state transition table).
+3. Writes `expected_res` to DAC0, reads it back, and takes a fresh SAR conversion of the DAC0 output.
+4. Disables the block again and, if `user_setup` is not NULL, re-initializes it with the application configuration.
+
+Everything the application had configured in the block is lost for the duration of the call. The application must therefore:
+
+- Stop using the block before the call: Autonomous Controller, DAC outputs, opamps, SAR conversions, FIFO and DMA transfers, and the LPPASS/FIFO interrupts. Accessing LPPASS registers while the block is disabled can cause a bus fault.
+- Put the signals driven by the block into a safe state, because the DAC output is dropped for the duration of the test.
+- Make sure no other core or task uses the block while the test runs.
+- Re-apply anything that `user_setup` does not contain after the call (see below).
+
+The call blocks for several milliseconds (DAC/SAR settling). Call it from a background context, not from an interrupt handler.
+
+#### Application-owned values
+
+The library does not know the voltage scale of your design, so the application supplies:
+
+| Value | Description |
+| --- | --- |
+| `expected_res` | DAC code / expected SAR MUX0 result in counts. The same value is written to DAC0 and compared against the SAR MUX0 result. |
+| `accuracy` | Allowed deviation in counts (`ANALOG_ADC_ACCURACY`). |
+| `user_setup` | The application Autonomous Analog configuration to restore after the test, for example the generated `autonomous_analog_init`. NULL leaves the block disabled. |
+
+`measured` receives the measured SAR counts, or a negative diagnostic code when no result was obtained: -1 not run, -2 the block did not power down, -3 configuration load failed, -4 DAC read-back mismatch, -5 Autonomous Controller did not stop, -6 no new conversion result within the timeout, -7 the user configuration could not be restored. May be NULL.
+
+```c
+/* Determine the expected value on the target during bring-up. */
+#define STL_ADC_AUTANALOG_EXPECTED_COUNTS   (1200)
+#define STL_ADC_AUTANALOG_ACCURACY_COUNTS   (12)
+```
+
+The following is an example of an Autonomous Analog ADC self-test:
+
+```c
+uint8_t status;
+int32_t measured = -1;
+
+/* Stop the application's use of the block: Autonomous Controller, DAC outputs, opamps,
+ * SAR conversions, FIFO/DMA transfers and LPPASS interrupts. */
+
+/* The block is re-initialized with autonomous_analog_init after the call. */
+status = SelfTests_ADC(STL_ADC_AUTANALOG_EXPECTED_COUNTS, STL_ADC_AUTANALOG_ACCURACY_COUNTS,
+                       &measured, &autonomous_analog_init);
+if (OK_STATUS != status)
+{
+    /* Handle ADC test failure; measured is negative if no result was obtained */
+}
+
+/* Re-apply what is neither in autonomous_analog_init nor an interrupt mask (run-time DAC
+ * samples and drive modes), restart the Autonomous Controller and resume DMA processing. */
+```
+
+#### Restoring the application configuration
+
+Disabling the block clears all of its registers and SRAM. When `user_setup` is provided, the function first saves the block and FIFO interrupt masks, then after the test calls `Cy_AutAnalog_Init(user_setup)` and writes the saved interrupt masks back. The block must be enabled at the call so the masks can be read.
+
+The configuration structure already contains the Autonomous Controller trigger masks and timer, the FIFO and FIR configuration, the DAC waveform it points to, and the state transition table, so these are restored by `Cy_AutAnalog_Init()`. Re-apply the rest after the call:
+
+- DAC samples and drive modes that the application wrote at run time.
+- Any other register the application changed at run time after `Cy_AutAnalog_Init()`.
+- The start of the Autonomous Controller, and resuming DMA processing.
+
 ## LPCOMP test
 
 The low-power comparator test applies different voltages to the positive and negative inputs through AMUX and verifies that the comparator output matches the expected result.
@@ -314,6 +455,10 @@ Both pins must be configured as analog drive mode. The VPLUS pin must be held at
 ![Device Configurator LPCOMP settings showing Direct output, Low Power/Low speed, Hysteresis enabled, Rising Edge interrupt, and analog input pins routed through AMUXBUS A and AMUXBUS B](../images/analog_lpcomp_config.png)
 
 ## OPAMP test
+
+The AFE/OPAMP test below applies to devices with `HPPASS v3` (MCPASS v3). Devices with the LPPASS Autonomous Analog block, such as PSOC™ Edge E84, use the CTB opamp test described in the Autonomous Analog (LPPASS) OPAMP test section below.
+
+### AFE/OPAMP test (HPPASS)
 
 The OPAMP test verifies the configured AFE/OPAMP signal path and gain. An internal DAC generates a controlled stimulus, the AFE/OPAMP amplifies it using the configured topology and gain, and the HPPASS SAR ADC measures the output. `SelfTests_AFE_TrigIn()` compares the conversion result with the expected SAR count within the supplied tolerance. No external connection is required on devices that support an equivalent internal DAC-to-AFE-to-SAR route.
 
@@ -452,11 +597,253 @@ if (OK_STATUS == status)
 Cy_HPPASS_DAC_DeInit(STL_OPAMP_DAC_INDEX);
 ```
 
+### Autonomous Analog (LPPASS) OPAMP test
+
+**Applies to:** devices with the LPPASS Autonomous Analog block (for example PSOC™ Edge E84). The API is available when `CLASSB_SELF_TEST_OPAMP` is defined.
+
+`SelfTests_Opamp_Buffer()` tests one selected CTB opamp at two DAC1 input codes. Each opamp is configured as a unity gain buffer; the SAR ADC reads its output through the MUX channel and checks each result against the corresponding point's `expected_res +/- accuracy`. The signal chain is internal, so no external connection is required and the opamp outputs are not routed to pins.
+
+`SelfTests_Opamp_PGA()` tests one selected CTB opamp in non-inverting PGA mode. PRB VBGR/TAP5 provides the stimulus, so this test does not use the DAC. Each call checks one expected SAR count with a percentage tolerance; the supported gains are 2x and 4x.
+
+`internal DAC1 -> opamp (buffer) -> SAR MUX channel n -> conversion result`
+`PRB VBGR/TAP5 -> opamp (PGA) -> SAR MUX channel n -> conversion result`
+
+| `opamp_idx` | Opamp |
+| --- | --- |
+| 0 | CTB0 OA0 |
+| 1 | CTB0 OA1 |
+| ... | ... |
+| 2N+1 | CTBN OA1 |
+
+#### The test is intrusive
+
+The library owns a private Autonomous Analog configuration, so no Device Configurator setup is needed for the test. Each call:
+
+1. Disables and clears the whole Autonomous Analog block.
+2. Powers it up and loads the private test configuration: DAC1 and buffer CTBs for `SelfTests_Opamp_Buffer()`, or PRB VBGR/TAP5 and PGA CTBs for `SelfTests_Opamp_PGA()`. Both configurations use SAR 0 and a state transition table.
+3. Takes fresh conversions of the selected opamp: two input points for the buffer test or one point for the PGA test.
+4. Disables the block again and, if `user_setup` is not NULL, re-initializes it with the application configuration.
+
+Everything the application had configured in the block is lost for the duration of the call. The application must therefore:
+
+- Stop using the block before the call: Autonomous Controller, DAC outputs, opamps, SAR conversions, FIFO and DMA transfers, and the LPPASS/FIFO interrupts. Accessing LPPASS registers while the block is disabled can cause a bus fault.
+- Put the signals driven by the block into a safe state, because DAC and opamp outputs are dropped for the duration of the test.
+- Make sure no other core or task uses the block while the test runs.
+- Re-apply anything that `user_setup` does not contain after the call (see below).
+
+The call blocks for several milliseconds (power-up delays, ADC calibration, stimulus and opamp settling). Call it from a background context, not from an interrupt handler.
+
+#### Application-owned values
+
+The library does not know the voltage scale of your design, so the application supplies both input points and their expected results:
+
+| Value | Description |
+| --- | --- |
+| `points[2].dac_code` | DAC1 code for each input point. |
+| `points[2].expected_res` | Expected SAR result in counts for the corresponding DAC code. |
+| `points[2].accuracy` | Allowed deviation in counts for the corresponding point. |
+| `measured[2]` | Receives the two SAR measurements; may be NULL. |
+| `user_setup` | The application Autonomous Analog configuration to restore after the test, for example the generated `autonomous_analog_init`. NULL leaves the block disabled. |
+
+Determine suitable DAC codes and expected counts on the target during bring-up:
+
+1. Run `SelfTests_Opamp_Buffer()` for every opamp with a wide `accuracy` at two distinct DAC codes and log both measurements.
+2. Set each point's `expected_res` to the mean of its measurements.
+3. Set each point's `accuracy` to cover the opamp-to-opamp spread plus the ADC and DAC error, then verify it over the supply voltage and temperature range of the product.
+
+The library uses VDDA as the DAC reference and VDDA/2 as the SAR reference; both derive from the same supply. Because the application supplies two DAC codes, each point needs its own expected SAR count, determined for the target device and configuration during bring-up.
+
+If the error between the measured and expected count grows with the DAC code, the DAC and SAR references are not matched (gain error). If it is constant, it is an offset error. A single opamp failing while the other three pass points to that opamp.
+
+```c
+/* Example values; determine them on the target during bring-up. */
+#define STL_OPAMP_AUTANALOG_ACCURACY_COUNTS      (12)
+```
+
+#### PGA test application-owned values
+
+The application supplies the gain, expected SAR count, and allowed percentage deviation in a `stl_opamp_pga_test_point_t`. `measured` receives one SAR count and may be NULL. The API accepts only `CY_AUTANALOG_STT_CTB_OA_GAIN_2_00` and `CY_AUTANALOG_STT_CTB_OA_GAIN_4_00`; `accuracy_percent` must be from 0 to 100.
+
+For the PSE84 example, assume VDDA = 1.8 V, nominal VBGR = 0.9 V, and PRB TAP5 = 0.375 * VBGR (337.5 mV). Estimate the expected SAR count as `4096 * gain * VBGR * 0.375 / VDDA`. This gives 1536 counts at 2x and 3072 at 4x on the LP SAR's count scale. At 4x, the nominal output is 1.35 V, 250 mV below the 1.6 V upper common-mode limit for VDDA = 1.8 V:
+
+| PGA gain | Expected-count macro |
+| --- | --- |
+| 2x | `SELFTEST_AUTANALOG_OPAMP_PGA_2X_EXPECTED_COUNTS` |
+| 4x | `SELFTEST_AUTANALOG_OPAMP_PGA_4X_EXPECTED_COUNTS` |
+
+These are configuration-specific expected values, not defaults imposed by the API. Select and validate the expected count and tolerance for the target configuration. The API applies the percentage tolerance to the expected count and verifies one conversion per call.
+
+During target bring-up, characterize each opamp at both gains:
+
+1. Start with a provisional expected count and a wide temporary `accuracy_percent`. Run each opamp/gain combination repeatedly and record every `measured` count.
+2. Calculate the mean for each opamp/gain combination. This example uses one expected count per gain for all opamps, so use the mean of the per-opamp means as the common expected count and make sure it covers the worst-case opamp and repeat-to-repeat variation. Use per-opamp expected counts if a common value cannot represent the measured spread.
+3. Set `accuracy_percent` to cover the maximum relative deviation of the calibration measurements from the common expected count, with margin for ADC/reference variation and the product's supply and temperature range. Verify the selected values over that range; do not keep the temporary wide tolerance if a narrower validated limit is appropriate.
+
+The following example runs the Buffer test at two DAC points and the PGA test at both supported gains for every opamp:
+
+```c
+uint8_t status = OK_STATUS;
+const stl_opamp_test_point_t points[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS] =
+{
+    { SELFTEST_AUTANALOG_OPAMP_DAC_CODE,      SELFTEST_AUTANALOG_OPAMP_DAC_CODE,
+      STL_OPAMP_AUTANALOG_ACCURACY_COUNTS },
+    { SELFTEST_AUTANALOG_OPAMP_DAC_CODE_HIGH, SELFTEST_AUTANALOG_OPAMP_DAC_CODE_HIGH,
+      STL_OPAMP_AUTANALOG_ACCURACY_COUNTS },
+};
+const stl_opamp_pga_test_point_t pgaPoints[] =
+{
+    { CY_AUTANALOG_STT_CTB_OA_GAIN_2_00, SELFTEST_AUTANALOG_OPAMP_PGA_2X_EXPECTED_COUNTS,
+      SELFTEST_AUTANALOG_OPAMP_PGA_ACCURACY_PERCENT },
+    { CY_AUTANALOG_STT_CTB_OA_GAIN_4_00, SELFTEST_AUTANALOG_OPAMP_PGA_4X_EXPECTED_COUNTS,
+      SELFTEST_AUTANALOG_OPAMP_PGA_ACCURACY_PERCENT },
+};
+
+/* Stop the application's use of the block: Autonomous Controller, DAC outputs, opamps,
+ * SAR conversions, FIFO/DMA transfers and LPPASS interrupts. */
+
+for (uint32_t idx = 0U; idx < SELFTEST_AUTANALOG_OPAMP_NUM; idx++)
+{
+    int32_t counts[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS];
+
+    /* The block is re-initialized with autonomous_analog_init after every call. */
+    if (OK_STATUS != SelfTests_Opamp_Buffer(idx, points, counts, &autonomous_analog_init))
+    {
+        status = ERROR_STATUS;
+        /* Handle OPAMP idx failure; counts contains each result or a negative diagnostic */
+    }
+}
+
+if (OK_STATUS == status)
+{
+    for (uint32_t idx = 0U; idx < SELFTEST_AUTANALOG_OPAMP_NUM; idx++)
+    {
+        for (uint32_t pointIdx = 0U;
+             (pointIdx < (sizeof(pgaPoints) / sizeof(pgaPoints[0U]))) &&
+             (OK_STATUS == status);
+             pointIdx++)
+        {
+            int32_t measured = -1;
+
+            /* Inspect measured while characterizing the target. */
+            status = SelfTests_Opamp_PGA(idx, &pgaPoints[pointIdx], &measured,
+                                         &autonomous_analog_init);
+        }
+    }
+}
+
+/* Re-apply what is neither in autonomous_analog_init nor an interrupt mask (run-time DAC
+ * samples and drive modes), restart the Autonomous Controller and resume DMA processing. */
+```
+
+`SelfTests_Opamp_PGA()` is also intrusive and has the same block ownership and restoration requirements described above. Its private test configuration uses PRB and the CTB PGA path; no DAC stimulus or Device Configurator setup is required.
+
+Invalid arguments return `ERROR_BAD_PARAM` before the LPPASS block is touched. `ERROR_STATUS` indicates a failed measurement, a block or power-down failure, or failure to restore the user configuration.
+
+#### Restoring the application configuration
+
+Disabling the block clears all of its registers and SRAM. When `user_setup` is provided, the function first saves the block and FIFO interrupt masks, then after the test enables the block, waits for the LPPASS analog blocks to power up (the wait in `Cy_AutAnalog_Init()` alone is only 10 us), calls `Cy_AutAnalog_Init(user_setup)` and writes the saved interrupt masks back. The block must be enabled at the call so the masks can be read.
+
+The configuration structure already contains the Autonomous Controller trigger masks and timer, the FIFO and FIR configuration, the DAC waveform it points to, and the state transition table, so these are restored by `Cy_AutAnalog_Init()`. The NVIC setup is not affected, because it is part of the core and not of the block. Re-apply the rest after the call:
+
+- DAC samples and drive modes that the application wrote at run time. They are too large to buffer inside the library (up to 512 samples per DAC).
+- Any other register the application changed at run time after `Cy_AutAnalog_Init()`.
+- The start of the Autonomous Controller, and resuming DMA processing.
+
+### CTB TIA and comparator on the application configuration
+
+**Applies to:** devices with the LPPASS Autonomous Analog block (for example PSOC™ Edge E84).
+
+The STL does not provide a dedicated function for the CTB opamp in the transimpedance amplifier (TIA) topology or for the CTB comparator. Test them on the configuration that the application uses, with the PDL functions of the Autonomous Analog block. The test values and the tolerances depend on that configuration and are defined by the application.
+
+TIA:
+
+1. Apply a known current to the inverting input of the opamp, for example a known voltage through a known external resistor. Use two current values that keep the opamp output and the SAR result out of saturation.
+2. Make sure that the opamp is powered and that the active state of the Autonomous Controller keeps the TIA topology and the feedback resistor selected until the measurement is complete.
+3. Read a fresh SAR result of the channel connected to the opamp output: clear the result status of the channel with `Cy_AutAnalog_SAR_ClearMuxChanResultStatus()`, start the scan, wait with a timeout until `Cy_AutAnalog_SAR_GetMuxChanResultStatus()` reports the channel, and read the result with `Cy_AutAnalog_SAR_ReadResult()`. A timeout is a test failure. The two result status functions take a channel bit mask (`1U << channel`); `Cy_AutAnalog_SAR_ReadResult()` takes `CY_AUTANALOG_SAR_INPUT_MUX` and the channel index.
+4. Compare each result with a window derived from the stimulus, the feedback resistor, the SAR reference, and the tolerances in the device datasheet.
+
+Comparator:
+
+1. Apply two known input levels, one below and one above the threshold. Place both levels outside the hysteresis band, taking the tolerances of the stimulus and of the reference into account.
+2. After each level has settled, read the output with `Cy_AutAnalog_CTB_Comp_Read()`. The function takes the CTB instance and the comparator index within that instance (0 or 1), not the opamp index used by `SelfTests_Opamp_Buffer()` and `SelfTests_Opamp_PGA()`.
+3. The test passes only if both expected output levels are read.
+
+`SelfTests_ADC()` and the other Autonomous Analog self-tests reconfigure the block. Do not call them between applying the stimulus and reading the result. Restore the application stimulus after the test, also when the test fails.
+
+## PTCOMP test
+
+**Applies to:** devices with the LPPASS Autonomous Analog block and a PTComp (for example PSOC™ Edge E84). The API is available when `CLASSB_SELF_TEST_PTCOMP` is defined.
+
+`SelfTests_PTComparator()` tests one of the two comparators (COMP0 or COMP1) of PTComp 0, selected at run time with `comp_idx`. Two outputs of the programmable reference block (PRB), derived from VDDA, drive the non-inverting and inverting inputs of the selected comparator. The comparator output is high when the non-inverting PRB output is above the inverting one. The library enables only the selected comparator and sets the PRB taps for the requested `expected_res`, so both output levels can be tested on either comparator. The signal chain is internal, so no external connection is required.
+
+`PRB output 0 (non-inverting) and PRB output 1 (inverting) -> PTComp COMP0 or COMP1 -> output level read after the controller stops`
+
+Run the test once for each comparator (`0` to `SELFTEST_AUTANALOG_PTCOMP_NUM - 1`) with each expected level to cover both output states:
+
+| `expected_res` | PRB taps | Expected comparator output |
+| --- | --- | --- |
+| `ANALOG_COMP_RESULT1` (1) | Non-inverting input above inverting input | High |
+| `ANALOG_COMP_RESULT2` (0) | Non-inverting input below inverting input | Low |
+
+### The test is intrusive
+
+The library owns a private Autonomous Analog configuration, so no Device Configurator setup is needed for the test. Each call disables and clears the whole Autonomous Analog block, powers it up, loads the test configuration, runs its state transition table until the comparator has settled, reads the comparator output, disables the block again and, if `user_setup` is not NULL, re-initializes it with the application configuration. The application has the same obligations as for the OPAMP test: stop using the block before the call, put the signals it drives into a safe state, make sure no other core or task uses it, and call the test from a background context. The call blocks for the power-up and settling delays.
+
+### Parameters and results
+
+| Parameter | Description |
+| --- | --- |
+| `comp_idx` | The comparator to test: 0 (COMP0) to `SELFTEST_AUTANALOG_PTCOMP_NUM - 1` (COMP1). An invalid index returns `ERROR_STATUS` without touching the block. |
+| `expected_res` | Expected comparator output: `ANALOG_COMP_RESULT1` or `ANALOG_COMP_RESULT2`. Any non-zero value is treated as 1. |
+| `measured` | Receives the measured output (0 or 1). Negative if no result was obtained: -1 when the comparator index is invalid (not run), -2 when the power-up or configuration load failed, -3 when the Autonomous Controller did not stop. May be NULL. |
+| `user_setup` | The application Autonomous Analog configuration to restore after the test, for example the generated `autonomous_analog_init`. NULL leaves the block disabled. When provided, the block must be enabled at the call so its interrupt masks can be read. |
+
+The function returns `OK_STATUS` when the output equals `expected_res` and the application configuration was restored, otherwise `ERROR_STATUS`.
+
+```c
+uint8_t status = OK_STATUS;
+int32_t compOut;
+
+/* Stop the application's use of the block: Autonomous Controller, DAC outputs, opamps,
+ * SAR conversions, FIFO/DMA transfers and LPPASS interrupts. */
+
+for (uint8_t comp = 0U; comp < SELFTEST_AUTANALOG_PTCOMP_NUM; comp++)
+{
+    /* The block is re-initialized with autonomous_analog_init after every call. */
+    if (OK_STATUS == status)
+    {
+        status = SelfTests_PTComparator(comp, ANALOG_COMP_RESULT1, &compOut, &autonomous_analog_init);
+        if (OK_STATUS != status)
+        {
+            /* Handle comparator high-output failure; compOut is negative if no result was obtained */
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        status = SelfTests_PTComparator(comp, ANALOG_COMP_RESULT2, &compOut, &autonomous_analog_init);
+        if (OK_STATUS != status)
+        {
+            /* Handle comparator low-output failure */
+        }
+    }
+}
+
+/* Restart the Autonomous Controller and re-apply anything that is neither in
+ * autonomous_analog_init nor an interrupt mask, then resume DMA processing. */
+```
+
+### Restoring the application configuration
+
+Restoration works as described for the LPPASS OPAMP test: the block and FIFO interrupt masks are saved before the test and written back after `Cy_AutAnalog_Init(user_setup)`. The state of the Autonomous Controller is not restored, so the application has to start it again, together with anything else that `user_setup` does not contain.
+
 ## ATOP tests
 
 These tests apply to the PPCA analog subsystem. In Device Configurator, allocate each ATOP resource to the processor that runs the self-test and keep the PPCA subsystem available. The verified reference design uses the `PPCA_CNFG` alias, assigns ADC groups 0-3 and DCSG groups 0-1 to CPU0, and leaves PPCA clock shutdown disabled.
 
 Call `init_cycfg_all()` before the examples, then enable PPCA before accessing an ATOP resource. ATOP ADC, AREF, DCSG, and DAC resources are shared; serialize each self-test with application use. The APIs below do not share an identical setup contract, so each subsection states its own AREF and resource-ownership requirements. When the application owns a resource before the test, preserve and restore its operating state around the test sequence.
+
+On the PPCA CPU cores of PSOC™ Control C3 M8 devices, the ATOP ADC Core, ATOP ADC Filter, ATOP AFE, ATOP DAC, and ATOP DCSG self-tests are not available: the PDL requires the AREF, ADC, DAC, DCSG, and AFE initialization on the Main core. Run them on the Main core.
 
 ### ATOP ADC Core
 
@@ -729,7 +1116,7 @@ Cy_PPCA_Disable(PPCA_CNFG);
 
 The ATOP DAC self-test is a test for devices with PPCA ATOP IP. It configures a 12-bit R2R DAC in internal single-ended loopback mode, routes the output through the Group 0 ADC AUX channel 7 path, and checks each ADC result against the programmed DAC code. No external analog wiring or stimulus is required.
 
-`SelfTests_ATOP_DAC(uint32_t adcChannel, uint32_t dacSlice, const uint32_t* dacVals, uint32_t numVals, uint16_t accuracy)` accepts only `ATOP_ADC_CHANNEL_0`, DAC slice 0 or 1, a non-NULL non-empty code array, codes from 0 through 4095, and an accuracy no greater than 2047. In loopback mode, DAC and ADC use the same reference, so the expected ADC code is the DAC code within `accuracy`.
+`SelfTests_ATOP_DAC(uint32_t adcChannel, uint32_t dacSlice, const uint32_t* dacVals, uint32_t numVals, uint16_t accuracy)` accepts only `ATOP_ADC_CHANNEL_0`, DAC slice 0 or 1, a non-NULL non-empty code array, codes from 0 through 4095, and an accuracy no greater than 2047. In loopback mode, DAC and ADC use the same reference, so the expected ADC code is the DAC code within `accuracy`. `SelfTests_ATOP_DAC()` returns `ERROR_BAD_PARAM` if the DCSG group of the selected DAC slice is not present on the target device variant.
 
 #### Device Configurator setup
 
@@ -739,7 +1126,7 @@ Slice 0 uses `DCSG_GRP_0` and `CY_DAC_R2R0_OUTPUT`; slice 1 uses `DCSG_GRP_1` an
 
 #### Resource ownership and API sequence
 
-Before calling the API, enable PPCA and reserve ADC Group 0, its AREF, the selected DCSG group, and the selected DAC slice from concurrent application use. The API initializes and restores the AREF, selected DCSG slice, selected DAC, and Group 0 ADC registers used by the loopback test. It does not enable or restore the top-level PPCA control state.
+Before calling the API, enable PPCA and reserve ADC Group 0, its AREF, the selected DCSG group, and the selected DAC slice from concurrent application use. The API initializes and enables Group 0 AREF if it is not already enabled; an AREF that is already enabled keeps running and is only switched to the locally generated VREF for the test. The API then waits about 10 ms for the AREF bandgap to settle. It initializes and restores the AREF, selected DCSG slice, selected DAC, and Group 0 ADC registers used by the loopback test, and leaves an AREF that was enabled before the call enabled. It does not enable or restore the top-level PPCA control state.
 
 Run the test once for each allocated DAC slice, check `OK_STATUS`, and restore the top-level PPCA state if the application enabled it for this sequence. `ERROR_STATUS` reports an out-of-tolerance conversion, `MTB_STL_ERROR_TIMEOUT` reports an ADC conversion timeout, and `ERROR_BAD_PARAM` reports invalid arguments.
 
@@ -852,13 +1239,13 @@ The first case writes DAC value 4095 with threshold 500 and expects a true compa
 
 #### Topology and reference coverage
 
-On PSOC Control C3 M8, DCSG Group 0 has one DAC R2R and six slices, indices 0 through 5; Group 1 has one DAC R2R and three slices, indices 0 through 2. The verified M8 reference configuration allocates `dcsgGrp0` and `dcsgGrp1` to `CY_ALLOCATE_PERIPHERAL_TO_CPU0`. Use `PPCA_ATOPSS_DCSG_GRP0_DAC_R2R` with `&PPCA_ATOPSS_DCSG_GRP0_DCSG_SLICE0[sliceIndex]` for Group 0, and `PPCA_ATOPSS_DCSG_GRP1_DAC_R2R` with `&PPCA_ATOPSS_DCSG_GRP1_DCSG_SLICE0[sliceIndex]` for Group 1.
+On PSOC™ Control C3 M8, DCSG Group 0 has one DAC R2R and six slices, indices 0 through 5; Group 1 has one DAC R2R and three slices, indices 0 through 2. The verified M8 reference configuration allocates `dcsgGrp0` and `dcsgGrp1` to `CY_ALLOCATE_PERIPHERAL_TO_CPU0`. Use `PPCA_ATOPSS_DCSG_GRP0_DAC_R2R` with `&PPCA_ATOPSS_DCSG_GRP0_DCSG_SLICE0[sliceIndex]` for Group 0, and `PPCA_ATOPSS_DCSG_GRP1_DAC_R2R` with `&PPCA_ATOPSS_DCSG_GRP1_DCSG_SLICE0[sliceIndex]` for Group 1.
 
 The concrete slice counts are verified for M8. Check the target device's PDL layout before applying these counts to another compatible device; this API does not provide public slice-count macros.
 
 #### Setup and ownership
 
-Initialize the generated system/PPCA configuration and enable the top-level PPCA block before calling the API. The application owns the top-level PPCA enable/disable policy. The API initializes and enables Group 0 AREF, the selected group DAC R2R, and the selected DCSG slice. It saves and restores Group 0 AREF control and analog-control registers; the selected DAC control and configuration registers; and the selected DCSG slice control and configuration registers. It disables the temporary AREF, DAC, and DCSG setup before restoring those registers. It does not manage the top-level PPCA enable state.
+Initialize the generated system/PPCA configuration and enable the top-level PPCA block before calling the API. The application owns the top-level PPCA enable/disable policy. The API initializes and enables Group 0 AREF if it is not already enabled; an AREF that is already enabled keeps running and is only switched to the locally generated VREF for the test. The API waits about 10 ms for the AREF bandgap to settle, and then initializes and enables the selected group DAC R2R and the selected DCSG slice. It saves and restores Group 0 AREF control and analog-control registers; the selected DAC control and configuration registers; and the selected DCSG slice control and configuration registers. It disables the temporary DAC and DCSG setup before restoring those registers, and disables AREF only if AREF was not enabled before the call. It does not manage the top-level PPCA enable state.
 
 Only the selected slice registers change, but the group DAC is shared by every slice in that DCSG group. Group 0 AREF is also shared with ADC, AFE, DAC, and other ATOP users. Reserve Group 0 AREF, the selected group DAC, and selected DCSG slice exclusively. Do not run this API concurrently with ATOP DAC, AFE, another DCSG slice in the same group, or application use of the shared DAC/AREF resources.
 

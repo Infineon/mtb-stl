@@ -40,7 +40,7 @@
 #include "SelfTest_ATOP_ADC_Core.h"
 #include "SelfTest_ErrorInjection.h"
 
-#if defined(CY_IP_MXS40PPSS)
+#if defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 /*******************************************************************************
 * Test reference values
@@ -58,9 +58,9 @@
  * in sync. */
 #define ATOP_ADC_CORE_CH7_MASK                  ((uint16_t)((uint16_t)1U << ATOP_ADC_CORE_AUX_CHANNEL))
 
-/* Settling time (microseconds) for the internal bandgap reference after the
- * AREF analog control is asserted. The AUX VREF reading is not valid until
- * the reference has settled. */
+/* Settling time (microseconds) for the AREF bandgap reference after AREF is
+ * enabled (in case the caller brought up AREF immediately before this call).
+ * The AUX VREF reading is not valid until the reference has settled. */
 #define ATOP_ADC_CORE_AREF_SETTLE_US            (10000U)
 
 /* Time (microseconds) allowed for one AUX scan to complete after the
@@ -306,11 +306,9 @@ uint8_t SelfTest_ATOP_ADC_Core(const stl_atop_adc_core_config_t* config)
     Cy_PPCA_AFE_Enable(afeBase);
     Cy_PPCA_ADC_Enable(adcBase);
 
-    /* Enabling the ADC resets the AREF analog control, returning the internal
-     * bandgap to its disabled power-on-reset state. Re-assert it so the analog
-     * front end / VREF is driven during the conversion, then allow it to
-     * settle. The AREF block is present only on group 0 (needed by the
-     * internal VREF reference; harmless for an external group-0 channel). */
+    /* Make sure the AREF POR is released: the application may have left ANA_CTL
+     * at its reset value. The AREF bandgap (group 0 only) then needs time to
+     * settle before VREF is valid. */
     if (ATOP_ADC_CORE_GROUP_0 == adcGroup)
     {
         Cy_PPCA_AREF_SetAnalogCtrl(PPCA_ATOPSS_ADC_GRP0_AREF, CY_AREF_FORCE_POR_1);
@@ -387,6 +385,6 @@ uint8_t SelfTest_ATOP_ADC_Core(const stl_atop_adc_core_config_t* config)
 }
 
 
-#endif /* defined(CY_IP_MXS40PPSS) */
+#endif /* defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE) */
 
 /* [] END OF FILE */

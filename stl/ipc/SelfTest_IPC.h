@@ -66,8 +66,8 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if (defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC) || \
-    defined (CY_DOXYGEN))
+#if (((defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC)) && \
+    !defined(COMPONENT_PPCA_DEVICE)) || defined (CY_DOXYGEN))
 /***************************************
 * Function Prototypes
 ***************************************/
@@ -81,6 +81,8 @@
 ****************************************************************************//**
 *
 * This function performs a check on each free IPC channel with all free IPC interrupts.
+*
+* \note This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
 *
 * \return
 *  \ref OK_STATUS (0) - Test passed <br>
@@ -169,11 +171,11 @@ uint8_t SelfTest_IPC(void);
 #define IPC_INT_15              INT15_INDEX
 
 
-#define IPC_INT_NOTIFY_MASK(i)   ((uint32_t)0x1U << (uint32_t)i)
+#define IPC_INT_NOTIFY_MASK(i)   ((uint32_t)0x1U << (uint32_t)(i))
 
-#define IPC_INT_REL_MASK(i)      ((uint32_t)0x1U << (uint32_t)i)
+#define IPC_INT_REL_MASK(i)      ((uint32_t)0x1U << (uint32_t)(i))
 
-#define GET_IPC_CH_REL_MASK(i)   ((uint32_t)0x1U << (uint32_t)i)
+#define GET_IPC_CH_REL_MASK(i)   ((uint32_t)0x1U << (uint32_t)(i))
 
 #define GET_IPC_CH_NOTIFY_MASK(i)         ((uint32_t)0x1U << (uint32_t)(i))
 
@@ -182,13 +184,33 @@ uint8_t SelfTest_IPC(void);
 #define IPC_PRIORITY           (1u)      /* IPC1 interrupt priority */
 
 #if defined (CY_IP_M33SYSCPUSS)
+#if defined(CY_DEVICE_PSE84) && defined(COMPONENT_CM33)
+#define IPC1_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_0_IRQn
+#define IPC2_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_1_IRQn
+#define IPC3_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_2_IRQn
+#define IPC4_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_3_IRQn
+#define IPC5_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_4_IRQn
+#define IPC6_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_5_IRQn
+#define IPC7_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_6_IRQn
+#define IPC8_INTERRUPT          m33syscpuss_interrupts_ipc_dpslp_7_IRQn
+#elif defined(CY_DEVICE_PSE84) && defined(COMPONENT_CM55)
+#define IPC1_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_0_IRQn
+#define IPC2_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_1_IRQn
+#define IPC3_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_2_IRQn
+#define IPC4_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_3_IRQn
+#define IPC5_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_4_IRQn
+#define IPC6_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_5_IRQn
+#define IPC7_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_6_IRQn
+#define IPC8_INTERRUPT          m55appcpuss_interrupts_ipc_dpslp_7_IRQn
+#else /* if defined(CY_DEVICE_PSE84) && defined(COMPONENT_CM33) */
 #define IPC1_INTERRUPT          cpuss_interrupts_ipc_dpslp_0_IRQn
 #define IPC2_INTERRUPT          cpuss_interrupts_ipc_dpslp_1_IRQn
+#endif /* defined(CY_IP_MXIPC) */
 #if (CPUSS_IPC_IRQ_NR == 4U)
 #define IPC3_INTERRUPT          cpuss_interrupts_ipc_dpslp_2_IRQn
 #define IPC4_INTERRUPT          cpuss_interrupts_ipc_dpslp_3_IRQn
 #endif /* if (CPUSS_IPC_IRQ_NR == 4U) */
-#else
+#else /* if defined (CY_IP_M33SYSCPUSS)*/
 #define IPC1_INTERRUPT          cpuss_interrupts_ipc_1_IRQn
 #define IPC2_INTERRUPT          cpuss_interrupts_ipc_2_IRQn
 #define IPC3_INTERRUPT          cpuss_interrupts_ipc_3_IRQn
@@ -208,8 +230,7 @@ uint8_t SelfTest_IPC(void);
 
 /** \endcond */
 
-#endif /* if (defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC) || defined
-             (CY_DOXYGEN)) */
+#endif /* if (((CY_IP_M4CPUSS || CY_IP_M7CPUSS || CY_IP_MXIPC) && !COMPONENT_PPCA_DEVICE) || CY_DOXYGEN) */
 
 /** \} group_ipc */
 #endif /* End SELFTEST_IPC_H */

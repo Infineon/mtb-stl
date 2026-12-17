@@ -147,12 +147,14 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - All tests passed, ADC results within tolerance <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed (ADC result out of tolerance) <br  />
- <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - Invalid parameters (bad slice, null pointer, incorrect accuracy) <br  />
+ <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - Invalid parameters (bad slice, slice not available on the device, null pointer, incorrect accuracy) <br  />
  <a class="el" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> (10) - ADC conversion timed out <br  />
 </dd></dl>
 <dl class="section note"><dt>Note</dt><dd>The PPCA subsystem must be enabled by the caller before invoking this function (e.g. Cy_PPCA_Enable(PPCA_CNFG)). The test only configures AREF, DCSG, DAC, and ADC sub-blocks and restores their state on exit; it does not modify the top-level PPCA control register.</dd>
 <dd>
-In loopback single-ended mode, DAC and ADC share the same voltage reference, so expected ADC result equals dacVal (1:1 code mapping).</dd></dl>
+In loopback single-ended mode, DAC and ADC share the same voltage reference, so expected ADC result equals dacVal (1:1 code mapping).</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <div class="fragment"><div class="line"><span class="keyword">static</span> <span class="keyword">const</span> uint32_t dac_test_values[] = {</div>
 <div class="line">    0U,      <span class="comment">// Minimum code (0V)</span></div>
 <div class="line">    2048U,   <span class="comment">// Mid-scale (1.65V)</span></div>
@@ -175,7 +177,7 @@ In loopback single-ended mode, DAC and ADC share the same voltage reference, so 
 <div class="ttc" id="agroup__group__atop__dac__functions_html_gad285df8c399a35c4776ea5f043fa55ad"><div class="ttname"><a href="#gad285df8c399a35c4776ea5f043fa55ad">SelfTests_ATOP_DAC</a></div><div class="ttdeci">uint8_t SelfTests_ATOP_DAC(uint32_t adcChannel, uint32_t dacSlice, const uint32_t *dacVals, uint32_t numVals, uint16_t accuracy)</div><div class="ttdoc">Performs ATOP DAC R2R loopback self-test using PDL functions.</div></div>
 <div class="ttc" id="agroup__group__atop__dac__macros_html_ga248b33ecdcaf37954a36620847dea5a3"><div class="ttname"><a href="group__group__atop__dac__macros.html#ga248b33ecdcaf37954a36620847dea5a3">ATOP_ADC_CHANNEL_0</a></div><div class="ttdeci">#define ATOP_ADC_CHANNEL_0</div><div class="ttdoc">ADC channel 0 (ADC_GRP_0)</div><div class="ttdef"><b>Definition</b> SelfTest_ATOP_DAC.h:73</div></div>
 <div class="ttc" id="agroup__group__atop__dac__macros_html_ga534eee0e578b7e51ec6fbc278b9e71ba"><div class="ttname"><a href="group__group__atop__dac__macros.html#ga534eee0e578b7e51ec6fbc278b9e71ba">ATOP_DAC_SLICE_0</a></div><div class="ttdeci">#define ATOP_DAC_SLICE_0</div><div class="ttdoc">DAC slice 0 (DAC_R2R_0 in DCSG_GRP_0)</div><div class="ttdef"><b>Definition</b> SelfTest_ATOP_DAC.h:67</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:93</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:97</div></div>
 </div><!-- fragment --> 
 </div>
 </div>

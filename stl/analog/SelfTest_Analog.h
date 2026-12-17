@@ -53,9 +53,14 @@
  * the test passes.
  *
  * OPAMP Test:
+ * Classic SelfTests_Opamp() test:
  * The opamp is tested by generating the same output as the input
  * (Unity Gain Buffer) and the result is read by the SAR ADC.
  * If it is as per expected the test passes.
+ *
+ * On LPPASS, SelfTests_Opamp_Buffer() tests the CTB opamp in unity-gain buffer mode,
+ * while SelfTests_Opamp_PGA() tests it in non-inverting PGA mode. Both read
+ * the output with the SAR ADC and compare it with the expected result.
  *
  * LPCOMP:
  * The inputs to the comparators can be connected to the internal reference voltage,
@@ -67,6 +72,10 @@
  * This test is to check the DAC analog functions. Performs DAC test and
  * verifies that input of DAC and output from ADC are same.
  * If it is as per expected then test passes.
+ *
+ * On LPPASS, SelfTests_DAC() writes a code to DAC0 or DAC1 through the Autonomous
+ * Analog block, reads the code back and compares the SAR ADC result of the DAC
+ * output with the expected value.
  *
  *
  * \defgroup group_analog_macros Macros
@@ -142,8 +151,9 @@
     #define CLASSB_SELF_TEST_COMP           1u
 #endif
 
-#if defined(CY_IP_M0S8PASS4A_SAR) || defined(CY_IP_MXS40PASS_SAR) || \
-    defined (CY_IP_MXS40EPASS_ESAR) || defined(CY_IP_MXS40MCPASS)
+#if defined (CY_IP_M0S8PASS4A_SAR) || defined (CY_IP_MXS40PASS_SAR) || \
+    defined (CY_IP_MXS40EPASS_ESAR) || defined (CY_IP_MXS40MCPASS) || \
+    (defined(CY_IP_MXS22LPPASS) && defined(CY_IP_MXS22LPPASS_SAR) && defined(CY_IP_MXS22LPPASS_DAC))
     #define CLASSB_SELF_TEST_ADC            1u
 #endif
 
@@ -155,7 +165,20 @@
     #define CLASSB_SELF_TEST_OPAMP          1u
 #endif
 
+#if defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS) && defined(CY_IP_MXS22LPPASS_CTB) && \
+    defined(CY_IP_MXS22LPPASS_DAC) && defined(CTBL0_BASE) && defined(CTBL1_BASE)
+    #define CLASSB_SELF_TEST_OPAMP          1u
+#endif
+
+#if defined(CY_IP_MXS22LPPASS) && defined(CY_IP_MXS22LPPASS_PTC) && defined(PTC_BASE)
+    #define CLASSB_SELF_TEST_PTCOMP         1u
+#endif
+
 #if defined(CY_IP_MXS40MCPASS)
+    #define CLASSB_SELF_TEST_DAC            1u
+#endif
+
+#if defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS)
     #define CLASSB_SELF_TEST_DAC            1u
 #endif
 
@@ -297,6 +320,32 @@
 /** ADC conversion time in test mode, uS */
 #define ADC_TEST_CON_TIME_uS            (1000u)
 
+#if defined(CY_IP_MXS22LPPASS) || defined (CY_DOXYGEN)
+/** Autonomous Analog SAR GPIO input, passed as \p vbg_channel to \ref SelfTests_ADC. */
+#define SELFTEST_AUTANALOG_SAR_INPUT_GPIO   (0UL)
+/** Autonomous Analog SAR MUX input, passed as \p vbg_channel to \ref SelfTests_ADC. */
+#define SELFTEST_AUTANALOG_SAR_INPUT_MUX    (1UL)
+/** Number of LPPASS opamps supported by the buffer and PGA tests, two per CTB. */
+#define SELFTEST_AUTANALOG_OPAMP_NUM        (PASS_NR_CTBLS * 2U)
+/** Number of DAC input points checked by \ref SelfTests_Opamp_Buffer. */
+#define SELFTEST_AUTANALOG_OPAMP_TEST_POINTS (2U)
+/** Example first DAC1 code supplied by the application to \ref SelfTests_Opamp_Buffer. */
+#define SELFTEST_AUTANALOG_OPAMP_DAC_CODE   (1500)
+/** Example second DAC1 code supplied by the application to \ref SelfTests_Opamp_Buffer. */
+#define SELFTEST_AUTANALOG_OPAMP_DAC_CODE_HIGH (2500)
+/** Maximum 12-bit DAC1 code accepted by the OPAMP Buffer test. */
+#define SELFTEST_AUTANALOG_OPAMP_DAC_MAX_CODE (4095U)
+/** PSE84 example expected SAR count for the PGA 2x gain and PRB VBGR/TAP5 setup. */
+#define SELFTEST_AUTANALOG_OPAMP_PGA_2X_EXPECTED_COUNTS (1536)
+/** PSE84 example expected SAR count for the PGA 4x gain and PRB VBGR/TAP5 setup. */
+#define SELFTEST_AUTANALOG_OPAMP_PGA_4X_EXPECTED_COUNTS (3072)
+/** PSE84 example percentage tolerance for the PGA PRB VBGR/TAP5 setup. */
+#define SELFTEST_AUTANALOG_OPAMP_PGA_ACCURACY_PERCENT (5U)
+/** Number of PTComp comparators tested by \ref SelfTests_PTComparator. */
+#define SELFTEST_AUTANALOG_PTCOMP_NUM       (PASS_NR_PTCS * 2U)
+/** Number of LPPASS DACs tested by the LPPASS variant of \ref SelfTests_DAC (DAC0 and DAC1). */
+#define SELFTEST_AUTANALOG_DAC_NUM          (PASS_NR_DACS)
+#endif /* defined(CY_IP_MXS22LPPASS) || defined (CY_DOXYGEN) */
 
 /*****************************************************************************
 * Defined parameters for LPCOMP self test
@@ -374,6 +423,159 @@ uint8_t SelfTests_IDACA_Analog_Calibration(CSD_Type* csd_base, SAR_Type* sar_bas
 uint8_t SelfTests_Opamp(SAR_Type* sar_base, int16_t expected_res, int16_t accuracy,
                         uint32_t opamp_in_channel, bool count_to_mV);
 #endif /* End Testing Opamp */
+
+
+#if (defined(CLASSB_SELF_TEST_OPAMP) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN)
+/** DAC stimulus and expected SAR range for one Buffer test point. */
+typedef struct
+{
+    /** DAC1 input code. */
+    int16_t dac_code;
+    /** Expected SAR result in counts. */
+    int16_t expected_res;
+    /** Allowed absolute deviation in counts. */
+    int16_t accuracy;
+} stl_opamp_test_point_t;
+
+/** PGA gain, expected SAR result, and percentage accuracy for one test point. */
+typedef struct
+{
+    /** PGA gain; the API currently supports 2x and 4x. */
+    cy_en_autanalog_stt_ctb_oa_gain_t gain;
+    /** Expected SAR result in counts. */
+    int16_t expected_res;
+    /** Allowed deviation as a percentage of expected_res, from 0 to 100. */
+    uint8_t accuracy_percent;
+} stl_opamp_pga_test_point_t;
+
+/*******************************************************************************
+* Function Name: SelfTests_Opamp_Buffer
+****************************************************************************//**
+*
+* Performs the OPAMP Buffer test at two DAC input points and verifies both SAR
+* results against their respective expected values and accuracies.
+*
+* \param opamp_idx
+* The opamp index: 0..1 - CTB0 OA0/OA1, 2..3 - CTB1 OA0/OA1 (up to
+* \ref SELFTEST_AUTANALOG_OPAMP_NUM - 1).
+* \param points
+* Two DAC input points. Each point specifies the DAC code, expected SAR result
+* in counts, and allowed deviation in counts.
+* \param measured
+* Receives the measured SAR counts for both points. Negative if no result was
+* obtained: -1 not run, -2 configuration load failed, -3 DAC read-back mismatch,
+* -4 Autonomous Controller did not stop, -5 no new conversion result, -6 block
+* did not power down. May be NULL.
+* \param user_setup
+* The application Autonomous Analog configuration (for example the generated
+* autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled.
+* When provided, the block must be enabled at the call, because its interrupt masks are read.
+*
+* \return
+* \ref OK_STATUS (0) - Both points passed and the user configuration was restored <br>
+* \ref ERROR_BAD_PARAM (9) - Invalid index or point arguments <br>
+* \ref ERROR_STATUS (1) - A point failed, the test could not run, the block did not
+* power down (it is then left disabled and \p user_setup is not applied), or the user
+* configuration could not be restored <br>
+*
+* \note
+* The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own
+* configuration, so the application must stop using the block (including its interrupts, DMA and
+* outputs) before the call. On return the block is disabled and, if \p user_setup is not NULL,
+* re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is
+* neither in \p user_setup nor an interrupt mask (run-time DAC waveform and drive mode, start of
+* the Autonomous Controller) has to be re-applied by the application.
+*
+*******************************************************************************/
+uint8_t SelfTests_Opamp_Buffer(uint32_t opamp_idx,
+                               const stl_opamp_test_point_t points[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS],
+                               int32_t measured[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS],
+                               const cy_stc_autanalog_t* user_setup);
+
+/*******************************************************************************
+* Function Name: SelfTests_Opamp_PGA
+****************************************************************************//**
+*
+* Performs a single-point non-inverting PGA measurement using PRB VBGR/TAP5
+* and checks it against the expected SAR result and percentage tolerance. The
+* supported gains are 2.00 and 4.00. The application Autonomous Analog
+* configuration and interrupt masks are restored when possible.
+* For the PSE84 example, expected SAR counts assume VDDA = 1.8 V, nominal
+* VBGR = 0.9 V, and PRB TAP5 = 0.375 * VBGR (337.5 mV). Estimate the count as
+* 4096 * gain * VBGR * 0.375 / VDDA; the application supplies the expected count.
+*
+* \param opamp_idx
+* The CTB opamp index: 0..\ref SELFTEST_AUTANALOG_OPAMP_NUM - 1.
+* \param point
+* PGA gain (2.00 or 4.00), positive expected SAR count, and allowed percentage
+* deviation (0..100).
+* \param measured
+* Receives the fresh SAR count; may be NULL.
+* \param user_setup
+* The application Autonomous Analog configuration (for example the generated
+* autonomous_analog_init) to re-apply after the test. NULL leaves the block
+* disabled. When provided, the block must be enabled at the call because its
+* interrupt masks are read.
+*
+* \note This test is intrusive and has the same block ownership and restoration
+*       requirements as \ref SelfTests_Opamp_Buffer.
+*
+* \return
+* \ref OK_STATUS (0) - The point passed and, if provided, the user configuration was restored <br>
+* \ref ERROR_BAD_PARAM (9) - Invalid index or point arguments <br>
+* \ref ERROR_STATUS (1) - The measurement failed, the block did not power down, or the user
+* configuration could not be restored <br>
+*
+*******************************************************************************/
+uint8_t SelfTests_Opamp_PGA(uint32_t opamp_idx,
+                            const stl_opamp_pga_test_point_t* point,
+                            int32_t* measured,
+                            const cy_stc_autanalog_t* user_setup);
+#endif /* (defined(CLASSB_SELF_TEST_OPAMP) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN) */
+
+
+#if (defined(CLASSB_SELF_TEST_PTCOMP) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN)
+/*******************************************************************************
+* Function Name: SelfTests_PTComparator
+****************************************************************************//**
+*
+* Performs the PTComp test. Two PRB outputs drive the inputs of one comparator of the
+* PTComp and the test verifies that the comparator output is the expected one.
+* The PRB taps in the State Transition Table are set for the expected result
+* before the test configuration is loaded, so both possible outputs can be tested
+* on either comparator.
+*
+* \param comp_idx
+* The PTComp comparator to test: 0..\ref SELFTEST_AUTANALOG_PTCOMP_NUM - 1.
+* \param expected_res
+* Expected comparator output: \ref ANALOG_COMP_RESULT1 (1, non-inverting input above the
+* inverting one) or \ref ANALOG_COMP_RESULT2 (0). Any non-zero value is treated as 1.
+* \param measured
+* Receives the measured comparator output (0 or 1). Negative if no result was obtained:
+* -1 not run (invalid comparator index), -2 power-up or configuration load failed,
+* -3 Autonomous Controller did not stop. May be NULL.
+* \param user_setup
+* The application Autonomous Analog configuration (for example the generated
+* autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled.
+* When provided, the block must be enabled at the call, because its interrupt masks are read.
+*
+* \return
+*  \ref OK_STATUS (0) - Test passed and the user configuration was restored <br>
+*  \ref ERROR_STATUS (1) - Test failed, invalid index, the test could not be run, or the user
+*  configuration could not be restored <br>
+*
+* \note
+* The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own
+* configuration, so the application must stop using the block (including its interrupts, DMA and
+* outputs) before the call. On return the block is disabled and, if \p user_setup is not NULL,
+* re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is
+* neither in \p user_setup nor an interrupt mask (run-time DAC waveform and drive mode, start of
+* the Autonomous Controller) has to be re-applied by the application.
+*
+*******************************************************************************/
+uint8_t SelfTests_PTComparator(uint8_t comp_idx, uint8_t expected_res, int32_t* measured,
+                               const cy_stc_autanalog_t* user_setup);
+#endif /* (defined(CLASSB_SELF_TEST_PTCOMP) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN) */
 
 
 #if defined(CY_IP_MXS40MCPASS) || defined (CY_DOXYGEN)
@@ -561,6 +763,55 @@ uint8_t SelfTests_ADC(uint32_t group, uint32_t channel, int16_t expected_res, in
 #endif /* defined(CY_IP_M0S8PASS4A_SAR) || defined(CY_IP_MXS40PASS_SAR) || defined (CY_DOXYGEN) */
 
 
+#if (defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN)
+/*******************************************************************************
+* Function Name: SelfTests_ADC
+****************************************************************************//**
+*
+* Performs ADC test and verifies if the measured result is in the accuracy range.
+* DAC0 drives the SAR ADC MUX0 channel through the LPPASS Autonomous Analog
+* block in continuous scan mode.
+*
+* \param expected_res
+* Expected DAC code / SAR result in counts. The same value is written to DAC0
+* and compared against the SAR MUX0 result.
+* \param accuracy
+* Accuracy in counts (\ref ANALOG_ADC_ACCURACY).
+* \param measured
+* Receives the measured counts. Negative if no result was obtained: -1 not
+* run, -2 the block did not power down (before loading the test configuration
+* or before restoring \p user_setup), -3 configuration load failed,
+* -4 DAC read-back mismatch, -5 Autonomous Controller did not stop, -6 no new
+* conversion result within the timeout, -7 the user configuration could not
+* be restored. May be NULL.
+* \param user_setup
+* The application Autonomous Analog configuration (for example the generated
+* autonomous_analog_init) that is re-applied after the test. NULL leaves the
+* block disabled. When provided, the block must be enabled at the call,
+* because its interrupt masks are read.
+*
+* \return
+*  \ref OK_STATUS (0) - Test passed and the user configuration was restored <br>
+*  \ref ERROR_STATUS (1) - Test failed, the test could not be run, the block
+*  did not power down (it is then left disabled and \p user_setup is
+*  not applied), or the user configuration could not be restored <br>
+*
+* \note
+* The test is intrusive. It stops and clears the whole Autonomous Analog block
+* and loads its own configuration, so the application must stop using the
+* block (including its interrupts, DMA and outputs) before the call. On
+* return the block is disabled and, if \p user_setup is not NULL,
+* re-initialized with it and its block and FIFO interrupt masks are restored.
+* Anything that is neither in \p user_setup nor an interrupt mask
+* (start of the Autonomous Controller) has to be re-applied by the
+* application.
+*
+*******************************************************************************/
+uint8_t SelfTests_ADC(int32_t expected_res, int32_t accuracy, int32_t* measured,
+                      const cy_stc_autanalog_t* user_setup);
+#endif /* defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS) */
+
+
 #if defined(CLASSB_SELF_TEST_COMP) || defined (CY_DOXYGEN)
 
 /*******************************************************************************
@@ -613,6 +864,63 @@ uint8_t SelfTests_Comparator(LPCOMP_Type const* lpcomp_base, cy_en_lpcomp_channe
 #if defined(CY_IP_MXS40PASS_CTDAC) || defined (CY_DOXYGEN)
 uint8_t SelfTests_DAC(CTDAC_Type* dacBase, SAR_Type* adcBase, uint32_t adcChannel);
 #endif
+
+#if (defined(CLASSB_SELF_TEST_DAC) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN)
+/*******************************************************************************
+* Function Name: SelfTests_DAC
+****************************************************************************//**
+*
+* Performs the LPPASS DAC test and verifies if the measured result is in the
+* accuracy range. The selected DAC drives the SAR ADC MUX channel of the same
+* index (DAC0 - MUX0, DAC1 - MUX1) through the LPPASS Autonomous Analog block.
+* The DAC code is read back and the SAR result of the DAC output is compared
+* against the same code.
+*
+* \param dac_idx
+* The DAC under test: 0 .. \ref SELFTEST_AUTANALOG_DAC_NUM - 1.
+* \param expected_res
+* The DAC code to write and the expected SAR result in counts (12-bit, 0..4095).
+* \param accuracy
+* Accuracy in counts (\ref ANALOG_ADC_ACCURACY).
+* \param measured
+* Receives the measured counts. Negative if no result was obtained: -1 not
+* run, -2 the block did not power down (before loading the test configuration
+* or before restoring \p user_setup), -3 configuration load failed,
+* -4 DAC read-back mismatch, -5 Autonomous Controller did not reach the DAC
+* state or did not stop, -6 no new conversion result within the timeout,
+* -7 the user configuration could not be restored. May be NULL.
+* \param user_setup
+* The application Autonomous Analog configuration (for example the generated
+* autonomous_analog_init) that is re-applied after the test. NULL leaves the
+* block disabled. When provided, the block must be enabled at the call,
+* because its interrupt masks are read.
+*
+* \return
+*  \ref OK_STATUS (0) - Test passed and the user configuration was restored <br>
+*  \ref ERROR_STATUS (1) - Test failed, the test could not be run, the block
+*  did not power down (it is then left disabled and \p user_setup is
+*  not applied), or the user configuration could not be restored <br>
+*  \ref ERROR_BAD_PARAM (9) - \p dac_idx is out of range; the block is not
+*  touched and \p measured is set to -1 <br>
+*
+* \note
+* The test is intrusive. It stops and clears the whole Autonomous Analog block
+* and loads its own configuration, so the application must stop using the
+* block (including its interrupts, DMA and outputs) before the call. On
+* return the block is disabled and, if \p user_setup is not NULL,
+* re-initialized with it and its block and FIFO interrupt masks are restored.
+* Anything that is neither in \p user_setup nor an interrupt mask
+* (start of the Autonomous Controller) has to be re-applied by the
+* application.
+*
+* \note
+* Applicable only to devices with the LPPASS Autonomous Analog block
+* (for example PSOC Edge E84).
+*
+*******************************************************************************/
+uint8_t SelfTests_DAC(uint8_t dac_idx, int32_t expected_res, int32_t accuracy, int32_t* measured,
+                      const cy_stc_autanalog_t* user_setup);
+#endif /* (defined(CLASSB_SELF_TEST_DAC) && defined(CY_IP_MXS22LPPASS)) || defined (CY_DOXYGEN) */
 
 #if (defined(CY_IP_MXS40MCPASS) && (CY_IP_MXS40MCPASS_VERSION < 3u)) || defined (CY_DOXYGEN)
 /*******************************************************************************

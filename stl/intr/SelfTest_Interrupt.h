@@ -121,7 +121,7 @@ void SelfTest_Interrupt_ISR_TIMER(void);
  *
  * - PSOC 4 devices: `9u`
  * - PSOC 61 Programmable Line, PSOC 62 Performance Line, PSOC Control C3,
- *   XMC7000, and XMC5000 devices: `22u` for configurations
+ *   PSOC Edge E84, XMC7000, and XMC5000 devices: `22u` for configurations
  *   where the timer input clock and period produce about 22 to 27 terminal-
  *   count interrupts in 1000 us; `22u` is the low end of that fixed pass
  *   window
@@ -132,7 +132,7 @@ void SelfTest_Interrupt_ISR_TIMER(void);
  *
  * - PSOC 4 devices: `15u`
  * - PSOC 61 Programmable Line, PSOC 62 Performance Line, PSOC Control C3,
- *   XMC7000, and XMC5000 devices: `27u` for configurations
+ *   PSOC Edge E84, XMC7000, and XMC5000 devices: `27u` for configurations
  *   where the timer input clock and period produce about 22 to 27 terminal-
  *   count interrupts in 1000 us; `27u` is the high end of that fixed pass
  *   window
@@ -141,12 +141,12 @@ void SelfTest_Interrupt_ISR_TIMER(void);
 
 #elif (defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_M33SYSCPUSS))
 /** Lower possible interrupt count for PSOC 61 Programmable Line, PSOC 62 Performance Line,
-*  PSOC Control C3, XMC7000, and XMC5000 devices when the timer input clock and
+*  PSOC Control C3, PSOC Edge E84, XMC7000, and XMC5000 devices when the timer input clock and
 *  period are configured to produce about 22 to 27 terminal-count interrupts in 1000 us. */
 #define NUMBER_OF_TIMER_TICKS_LO          (22u)
 
 /** Higher possible interrupt count for PSOC 61 Programmable Line, PSOC 62 Performance Line,
- *  PSOC Control C3, XMC7000, and XMC5000 devices when the timer input clock and
+ *  PSOC Control C3, PSOC Edge E84, XMC7000, and XMC5000 devices when the timer input clock and
  *  period are configured to produce about 22 to 27 terminal-count interrupts in 1000 us. */
 #define NUMBER_OF_TIMER_TICKS_HI          (27u)
 #endif /* if (defined (CY_IP_M0S8CPUSSV3) || defined (CY_DOXYGEN)) */

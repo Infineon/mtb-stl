@@ -90,7 +90,9 @@ uint8_t SelfTest_CPU_Registers(void)
 
     #if defined(__ARMCC_VERSION)
     ret = SelfTest_CPU_Regs_ARM();
-    #elif defined(__GNUC__) && !defined(__clang__)
+    #elif defined(__clang__)
+    ret = SelfTest_CPU_Regs_LLVM();
+    #elif defined(__GNUC__)
     ret = SelfTest_CPU_Regs_GCC();
     #elif defined(__ICCARM__)
     ret = SelfTest_CPU_Regs_IAR();

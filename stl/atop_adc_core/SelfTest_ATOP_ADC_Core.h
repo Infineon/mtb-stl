@@ -88,7 +88,7 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if (defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN))
+#if ((defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN))
 
 /***************************************
 * Function Prototypes
@@ -207,6 +207,8 @@ typedef struct
 * ATOP ADC group to a CPU. The self-test enables the ADC and AFE through the
 * standard PDL APIs and restores their previous enable state on return.
 *
+* \note This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * \param config
 * Pointer to the test configuration \ref stl_atop_adc_core_config_t.
 *
@@ -222,7 +224,7 @@ uint8_t SelfTest_ATOP_ADC_Core(const stl_atop_adc_core_config_t* config);
 
 /** \} group_atop_adc_core_functions */
 
-#endif /* (defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN)) */
+#endif /* ((defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN)) */
 
 #endif /* !defined(SELFTEST_ATOP_ADC_CORE_H) */
 

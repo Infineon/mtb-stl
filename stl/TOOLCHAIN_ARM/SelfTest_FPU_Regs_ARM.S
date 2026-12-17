@@ -1,6 +1,7 @@
 /*******************************************************************************
 * File Name: SelfTest_FPU_Regs_ARM.S
-* Version 2.0
+*
+* Version: 2.0
 *
 * Description: This file contains functions to perform FPU register self test.
 *

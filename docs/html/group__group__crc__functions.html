@@ -107,6 +107,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:ga8958b59bd233daecf7b005f9e9e67245"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function calculates CRC of memory area defined in parameters "BaseAdress" and "len".  <br /></td></tr>
 <tr class="memitem:ga4edbf312f1f65ebc292fe9dc313f4c31" id="r_ga4edbf312f1f65ebc292fe9dc313f4c31"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga4edbf312f1f65ebc292fe9dc313f4c31">SelfTests_CRC32_Byte</a> (uint32_t crc, uint8_t val)</td></tr>
 <tr class="memdesc:ga4edbf312f1f65ebc292fe9dc313f4c31"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function calculates CRC of one byte "val".  <br /></td></tr>
+<tr class="memitem:gae89203c7b735c11250347a9e7dfd0a38" id="r_gae89203c7b735c11250347a9e7dfd0a38"><td class="memItemLeft" align="right" valign="top">uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gae89203c7b735c11250347a9e7dfd0a38">SelfTests_Fletcher64</a> (uint8_t const *buffer, uint32_t len)</td></tr>
+<tr class="memdesc:gae89203c7b735c11250347a9e7dfd0a38"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function calculates the Fletcher-64 checksum for a memory buffer.  <br /></td></tr>
+<tr class="memitem:ga2ad13d999616bb03146ae55171dd2af9" id="r_ga2ad13d999616bb03146ae55171dd2af9"><td class="memItemLeft" align="right" valign="top">uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga2ad13d999616bb03146ae55171dd2af9">SelfTests_Fletcher64_ACC</a> (uint64_t init_checksum, uint8_t const *buffer, uint32_t len)</td></tr>
+<tr class="memdesc:ga2ad13d999616bb03146ae55171dd2af9"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function calculates the Fletcher-64 checksum of a memory buffer with a provided initial checksum value.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="gad0db35845ad16837ddcfd88790138011" name="gad0db35845ad16837ddcfd88790138011"></a>
@@ -235,7 +239,8 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The CRC parameters are described in <a class="el" href="group__group__crc.html#group_crc_crc32">CRC-32 algorithm</a>. The function does not check the address range: the range must be readable by the calling core. </dd></dl>
 
 </div>
 </div>
@@ -272,7 +277,8 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The CRC parameters are described in <a class="el" href="group__group__crc.html#group_crc_crc32">CRC-32 algorithm</a>. To process a range in chunks, pass <a class="el" href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a> as <code>crc</code> for the first chunk and the returned value for each next chunk. The result is the same as one call of <a class="el" href="#ga2a4605e67ace81c95d5f99d6d30d0aa7">SelfTests_CRC32</a> for the whole range. The function does not check the address range: the range must be readable by the calling core. </dd></dl>
 
 </div>
 </div>
@@ -303,7 +309,79 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The calculated CRC value.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The CRC parameters are described in <a class="el" href="group__group__crc.html#group_crc_crc32">CRC-32 algorithm</a>. </dd></dl>
+
+</div>
+</div>
+<a id="gae89203c7b735c11250347a9e7dfd0a38" name="gae89203c7b735c11250347a9e7dfd0a38"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gae89203c7b735c11250347a9e7dfd0a38">&#9670;&#160;</a></span>SelfTests_Fletcher64()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t SelfTests_Fletcher64 </td>
+          <td>(</td>
+          <td class="paramtype">uint8_t const *</td>          <td class="paramname"><span class="paramname"><em>buffer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>len</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>This function calculates the Fletcher-64 checksum for a memory buffer. </p>
+<p>The algorithm maintains two running checksum values: A accumulates the data and B accumulates the running A total, which makes the result sensitive to byte order and certain common data corruptions.</p>
+<p>The implementation follows the optimized block approach used by the Flash self-test: it accumulates up to FLETCHER_64_MAX_BLOCK words per block, performs a reduction to 32 bits, and then combines the final A and B sums into a 64-bit checksum.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">buffer</td><td>Pointer to the data for which the checksum is calculated.</td></tr>
+    <tr><td class="paramname">len</td><td>Length of the data buffer in bytes. Should always be a multiple of four.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The calculated Fletcher-64 checksum value. </dd></dl>
+
+</div>
+</div>
+<a id="ga2ad13d999616bb03146ae55171dd2af9" name="ga2ad13d999616bb03146ae55171dd2af9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga2ad13d999616bb03146ae55171dd2af9">&#9670;&#160;</a></span>SelfTests_Fletcher64_ACC()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t SelfTests_Fletcher64_ACC </td>
+          <td>(</td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>init_checksum</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t const *</td>          <td class="paramname"><span class="paramname"><em>buffer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>len</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>This function calculates the Fletcher-64 checksum of a memory buffer with a provided initial checksum value. </p>
+<p>This is useful when a checksum must be continued across multiple blocks or when a known seed must be used.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">init_checksum</td><td>Initial 64-bit checksum value to use as the starting point for A and B.</td></tr>
+    <tr><td class="paramname">buffer</td><td>Pointer to the data for which the checksum is calculated.</td></tr>
+    <tr><td class="paramname">len</td><td>Length of the data buffer in bytes. Should always be a multiple of four.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The calculated Fletcher-64 checksum value. </dd></dl>
 
 </div>
 </div>

@@ -34,61 +34,203 @@
 * thereof can reasonably be expected to result in personal injury.
 *******************************************************************************/
 
-#include "cy_pdl.h"
 #include "SelfTest_IPC.h"
 #include "SelfTest_ErrorInjection.h"
+#include "cy_pdl.h"
 
-#if (defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC))
+#if ((defined(CY_IP_M4CPUSS) || defined(CY_IP_M7CPUSS) || defined(CY_IP_MXIPC)) && !defined(COMPONENT_PPCA_DEVICE))
 
-#if defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS)
+#if defined(CY_IP_M4CPUSS) || defined(CY_IP_M7CPUSS)
 #define STL_IPC_IRQ_NR CPUSS_IPC_IPC_IRQ_NR
-#define STL_IPC_CH_NR  CPUSS_IPC_IPC_NR
-#elif defined (CY_IP_M33SYSCPUSS)
+#define STL_IPC_CH_NR CPUSS_IPC_IPC_NR
+#elif defined(CY_IP_M33SYSCPUSS) && !defined(CY_IP_M55APPCPUSS)
 #define STL_IPC_IRQ_NR CPUSS_IPC_IRQ_NR
-#define STL_IPC_CH_NR  CPUSS_IPC_NR
+#define STL_IPC_CH_NR CPUSS_IPC_NR
 #endif /* if defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) */
+
+#define STL_IPC_IRQ_OFFSET (4U)
 /*******************************************************************************
 * Global Variables
 *******************************************************************************/
-#if defined (CY_IP_M4CPUSS)
+#if defined(CY_IP_M4CPUSS)
 static uint32_t stlIpc_freeChannelStart = 8U;
 static uint32_t stlIpc_freeIntrStart = 7U;
-#elif (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+static uint32_t stlIpc_freeChannelEnd = STL_IPC_CH_NR - 1U;
+static uint32_t stlIpc_freeIntrEnd = STL_IPC_IRQ_NR - 1U;
+#elif (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
 static uint32_t stlIpc_freeChannelStart = 4U;
 static uint32_t stlIpc_freeIntrStart = 1U;
-#else
+static uint32_t stlIpc_freeChannelEnd = STL_IPC_CH_NR - 1U;
+static uint32_t stlIpc_freeIntrEnd = STL_IPC_IRQ_NR - 1U;
+#elif !defined(CY_IP_M55APPCPUSS)
 static uint32_t stlIpc_freeChannelStart = 0U;
 static uint32_t stlIpc_freeIntrStart = 0U;
-#endif /* if defined (CY_IP_M4CPUSS) */
 static uint32_t stlIpc_freeChannelEnd = STL_IPC_CH_NR - 1U;
-static uint32_t stlIpc_freeIntrEnd    = STL_IPC_IRQ_NR - 1U;
+static uint32_t stlIpc_freeIntrEnd = STL_IPC_IRQ_NR - 1U;
+#endif /* if defined (CY_IP_M4CPUSS) */
 static volatile uint8_t stlIpc_chRx[16U];
 
+#if defined(CY_IP_M55APPCPUSS)
+/* PSOC Edge has two physical IPC instances (mtb-ipc's mtb_ipc_impl.h, and the
+ * device's IRQn_Type enum):
+ *   IPC0 - channels 0-15,  interrupt structures 0-7,  CM33/system domain
+ *          (structures 0-3 reserved by MTB-IPC/SRF on the PSOC Edge CM33)
+ *   IPC1 - channels 16-31, interrupt structures 8-15, shared for CM33<->CM55
+ *          (channel 16 reserved by PDL, channel 31 by mtb-ipc for semaphores)
+ * Both cores' NVIC vector tables expose IRQn lines for both instances'
+ * interrupt structures (confirmed from the generated device header), so
+ * either core can run either pass. A channel/interrupt bit position in the
+ * NOTIFY/INTR_MASK registers is local to its own instance (0-15 for
+ * channels, 0-7 for interrupt structures) even though the channel/interrupt
+ * index used to resolve register addresses is global (0-31 / 0-15). */
+static uint32_t stlIpc_scratch[2U];
+
+typedef struct
+{
+    IRQn_Type irqn;
+    void (* isr)(void);
+} stlIpc_IrqIsr_t;
+
+typedef struct
+{
+    uint32_t chStart; /* global channel index, inclusive */
+    uint32_t chEnd;   /* global channel index, inclusive */
+    uint32_t chBase;  /* global index of this instance's channel 0 */
+    uint32_t intrStart; /* global interrupt-structure index, inclusive */
+    uint32_t intrEnd; /* global interrupt-structure index, inclusive */
+    uint32_t intrBase; /* global index of this instance's structure 0 */
+    const stlIpc_IrqIsr_t* irqIsrTable; /* 8 entries, local structure 0..7 */
+} stlIpc_Pass_t;
+
+static void SelfTest_IPC_HandleIntr(uint32_t globalIntrIdx, uint32_t chBase)
+{
+    IPC_INTR_STRUCT_Type* ipcIntrPtr = Cy_IPC_Drv_GetIntrBaseAddr(globalIntrIdx);
+    uint32_t shadowIntr = Cy_IPC_Drv_GetInterruptStatusMasked(ipcIntrPtr);
+    uint32_t notifyMask = Cy_IPC_Drv_ExtractAcquireMask(shadowIntr);
+    uint32_t relMask = Cy_IPC_Drv_ExtractReleaseMask(shadowIntr);
+
+    if (0UL != notifyMask)
+    {
+        Cy_IPC_Drv_ClearInterrupt(ipcIntrPtr, CY_IPC_NO_NOTIFICATION, notifyMask);
+        for (uint32_t localCh = 0U; localCh < 16U; localCh++)
+        {
+            if (0UL != (notifyMask & GET_IPC_CH_NOTIFY_MASK(localCh)))
+            {
+                IPC_STRUCT_Type* ipcPtr =
+                    Cy_IPC_Drv_GetIpcBaseAddress(chBase + localCh);
+                if (Cy_IPC_Drv_IsLockAcquired(ipcPtr))
+                {
+                    Cy_IPC_Drv_ReadDDataValue(ipcPtr, stlIpc_scratch);
+                    stlIpc_chRx[localCh] = 1U;
+                }
+            }
+        }
+    }
+    if (0UL != relMask)
+    {
+        Cy_IPC_Drv_ClearInterrupt(ipcIntrPtr, relMask, CY_IPC_NO_NOTIFICATION);
+    }
+}
+
+
+#define STL_IPC_DEFINE_ISR(name, globalIdx, chBase)                            \
+  static void name(void) { SelfTest_IPC_HandleIntr((globalIdx), (chBase)); }
+
+#if defined(COMPONENT_CM33)
+/* IPC0 pass runs only on CM33 (see SelfTest_IPC()). */
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_0, 0U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_1, 1U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_2, 2U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_3, 3U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_4, 4U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_5, 5U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_6, 6U, 0U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_7, 7U, 0U)
+#endif /* defined(COMPONENT_CM33) */
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_8, 8U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_9, 9U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_10, 10U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_11, 11U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_12, 12U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_13, 13U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_14, 14U, 16U)
+STL_IPC_DEFINE_ISR(SelfTest_IPC_ISR_15, 15U, 16U)
+
+#if defined(COMPONENT_CM33)
+/* IPC0's structures - physically generated by m33syscpuss. */
+static const stlIpc_IrqIsr_t stlIpc_ipc0Table[8] =
+{
+    { m33syscpuss_interrupts_ipc_dpslp_0_IRQn, SelfTest_IPC_ISR_0 },
+    { m33syscpuss_interrupts_ipc_dpslp_1_IRQn, SelfTest_IPC_ISR_1 },
+    { m33syscpuss_interrupts_ipc_dpslp_2_IRQn, SelfTest_IPC_ISR_2 },
+    { m33syscpuss_interrupts_ipc_dpslp_3_IRQn, SelfTest_IPC_ISR_3 },
+    { m33syscpuss_interrupts_ipc_dpslp_4_IRQn, SelfTest_IPC_ISR_4 },
+    { m33syscpuss_interrupts_ipc_dpslp_5_IRQn, SelfTest_IPC_ISR_5 },
+    { m33syscpuss_interrupts_ipc_dpslp_6_IRQn, SelfTest_IPC_ISR_6 },
+    { m33syscpuss_interrupts_ipc_dpslp_7_IRQn, SelfTest_IPC_ISR_7 },
+};
+#endif /* defined(COMPONENT_CM33) */
+
+/* IPC1's structures - physically generated by m55appcpuss. */
+static const stlIpc_IrqIsr_t stlIpc_ipc1Table[8] =
+{
+    { m55appcpuss_interrupts_ipc_dpslp_0_IRQn, SelfTest_IPC_ISR_8  },
+    { m55appcpuss_interrupts_ipc_dpslp_1_IRQn, SelfTest_IPC_ISR_9  },
+    { m55appcpuss_interrupts_ipc_dpslp_2_IRQn, SelfTest_IPC_ISR_10 },
+    { m55appcpuss_interrupts_ipc_dpslp_3_IRQn, SelfTest_IPC_ISR_11 },
+    { m55appcpuss_interrupts_ipc_dpslp_4_IRQn, SelfTest_IPC_ISR_12 },
+    { m55appcpuss_interrupts_ipc_dpslp_5_IRQn, SelfTest_IPC_ISR_13 },
+    { m55appcpuss_interrupts_ipc_dpslp_6_IRQn, SelfTest_IPC_ISR_14 },
+    { m55appcpuss_interrupts_ipc_dpslp_7_IRQn, SelfTest_IPC_ISR_15 },
+};
+
+#if defined(COMPONENT_CM33)
+/* Interrupt structures 0-3 belong to MTB-IPC/SRF on the PSOC Edge CM33. */
+static const stlIpc_Pass_t stlIpc_ipc0Pass = { .chStart     = 0U,
+                                               .chEnd       = CPUSS_IPC_NR - 1U,
+                                               .chBase      = 0U,
+                                               .intrStart   = 4U,
+                                               .intrEnd     = IPC0_IPC_IRQ_NR - 1U,
+                                               .intrBase    = 0U,
+                                               .irqIsrTable = stlIpc_ipc0Table };
+#endif /* defined(COMPONENT_CM33) */
+
+/* Channel 16 (first) is reserved by PDL, channel 31 (last) by mtb-ipc for
+ * semaphores - see mtb-ipc's mtb_ipc_impl.h. */
+static const stlIpc_Pass_t stlIpc_ipc1Pass = { .chStart     = CPUSS_IPC_NR + 1U,
+                                               .chEnd       = CPUSS_IPC_NR + APPCPUSS_IPC_NR - 1U,
+                                               .chBase      = CPUSS_IPC_NR,
+                                               .intrStart   = IPC0_IPC_IRQ_NR,
+                                               .intrEnd     = IPC0_IPC_IRQ_NR + IPC1_IPC_IRQ_NR - 1U,
+                                               .intrBase    = IPC0_IPC_IRQ_NR,
+                                               .irqIsrTable = stlIpc_ipc1Table };
+#endif /* defined(CY_IP_M55APPCPUSS) */
+
 /* Channels write message */
-#if (defined (CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
+#if (defined(CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
 static uint32_t stlIpc_writeMesg0 = 0x100U;
 #else
 static uint32_t stlIpc_writeMesg0[2U] = { 0x0, 0x100 };
 #endif
 
 /* Channels read message */
-#if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+#if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
 static uint32_t stlIpc_readMesg4[2U];
 static uint32_t stlIpc_readMesg5[2U];
 static uint32_t stlIpc_readMesg6[2U];
 static uint32_t stlIpc_readMesg7[2U];
-#elif defined (CY_IP_M33SYSCPUSS)
+#elif defined(CY_IP_M33SYSCPUSS) && !defined(CY_IP_M55APPCPUSS)
 static uint32_t stlIpc_readMesg0[2U];
 static uint32_t stlIpc_readMesg1[2U];
 static uint32_t stlIpc_readMesg2[2U];
 static uint32_t stlIpc_readMesg3[2U];
-#if (CPUSS_IPC_NR == 8U)
+#if (CPUSS_IPC_NR >= 8U)
 static uint32_t stlIpc_readMesg4[2U];
 static uint32_t stlIpc_readMesg5[2U];
 static uint32_t stlIpc_readMesg6[2U];
 static uint32_t stlIpc_readMesg7[2U];
 #endif /* if (CPUSS_IPC_NR == 8U) */
-#elif defined (CY_IP_M4CPUSS)
+#elif defined(CY_IP_M4CPUSS)
 
 #if (CY_IP_M4CPUSS_VERSION == 1)
 static uint32_t stlIpc_readMesg8;
@@ -115,6 +257,7 @@ static uint32_t stlIpc_readMesg15[2U];
 /*******************************************************************************
 * Common code to be called in all ISR
 *******************************************************************************/
+#if !defined(CY_IP_M55APPCPUSS)
 static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMask, uint32 relMask)
 {
     IPC_STRUCT_Type* ipcPtr;
@@ -123,7 +266,7 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
     {
         /* Clear the notify interrupt. */
         Cy_IPC_Drv_ClearInterrupt(ipcIntrPtr, CY_IPC_NO_NOTIFICATION, notifyMask);
-        #if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+        #if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
         if (((notifyMask) & (GET_IPC_CH_NOTIFY_MASK(4))) != 0UL)
         {
             ipcPtr = Cy_IPC_Drv_GetIpcBaseAddress(IPC_CH_4);
@@ -162,7 +305,7 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
                 stlIpc_chRx[7] = 1;
             }
         }
-        #elif defined (CY_IP_M33SYSCPUSS)
+        #elif defined(CY_IP_M33SYSCPUSS)
         if (((notifyMask) & (GET_IPC_CH_NOTIFY_MASK(0))) != 0UL)
         {
             ipcPtr = Cy_IPC_Drv_GetIpcBaseAddress(IPC_CH_0);
@@ -199,7 +342,7 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
                 stlIpc_chRx[3] = 1;
             }
         }
-        #if (CPUSS_IPC_NR == 8U)
+        #if (CPUSS_IPC_NR >= 8U)
         if (((notifyMask) & (GET_IPC_CH_NOTIFY_MASK(4))) != 0UL)
         {
             ipcPtr = Cy_IPC_Drv_GetIpcBaseAddress(IPC_CH_4);
@@ -236,8 +379,8 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
                 stlIpc_chRx[7] = 1;
             }
         }
-        #endif /* if (CPUSS_IPC_NR == 8U) */
-        #elif defined (CY_IP_M4CPUSS)
+        #endif /* if (CPUSS_IPC_NR >= 8U) */
+        #elif defined(CY_IP_M4CPUSS)
         if (((notifyMask) & (GET_IPC_CH_NOTIFY_MASK(8U))) != 0UL)
         {
             ipcPtr = Cy_IPC_Drv_GetIpcBaseAddress(IPC_CH_8);
@@ -364,7 +507,7 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
     }
 
     /* Check if the interrupt was a release interrupt */
-    if (0UL != relMask)  /* Check for a Release interrupt */
+    if (0UL != relMask) /* Check for a Release interrupt */
     {
         /* Clear the release interrupt  */
         Cy_IPC_Drv_ClearInterrupt(ipcIntrPtr, relMask, CY_IPC_NO_NOTIFICATION);
@@ -372,10 +515,12 @@ static inline void common_fxn(IPC_INTR_STRUCT_Type* ipcIntrPtr, uint32 notifyMas
 }
 
 
+#endif /* !defined(CY_IP_M55APPCPUSS) */
+
 /*******************************************************************************
 * ISR Config
 *******************************************************************************/
-#if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+#if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
 /* Setup the IPC1 Interrupt */
 static const cy_stc_sysint_t stlIpc_intConfig1 =
 {
@@ -440,7 +585,7 @@ static const cy_stc_sysint_t stlIpc_intConfig7 =
 };
 
 
-#elif defined (CY_IP_M4CPUSS)
+#elif defined(CY_IP_M4CPUSS)
 /* Setup the IPC7 Interrupt */
 static const cy_stc_sysint_t stlIpc_intConfig7 =
 {
@@ -503,7 +648,7 @@ static const cy_stc_sysint_t stlIpc_intConfig15 =
     /*.intrSrc =*/ IPC15_INTERRUPT,
     /*.intrPriority =*/ IPC_PRIORITY
 };
-#elif defined (CY_IP_M33SYSCPUSS)
+#elif defined(CY_IP_M33SYSCPUSS) && !defined(CY_IP_M55APPCPUSS)
 static const cy_stc_sysint_t stlIpc_intConfig1 =
 {
     /*.intrSrc =*/ IPC1_INTERRUPT,
@@ -533,7 +678,7 @@ static const cy_stc_sysint_t stlIpc_intConfig4 =
 /*******************************************************************************
 * ISR for Each IPC interrupt
 *******************************************************************************/
-#if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+#if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
 /* ISR for IPC Interrupt Number 1 */
 static void IPC_Interrupt_User_1(void)
 {
@@ -639,7 +784,7 @@ static void IPC_Interrupt_User_7(void)
 }
 
 
-#elif defined (CY_IP_M4CPUSS)
+#elif defined(CY_IP_M4CPUSS)
 /* ISR for IPC Interrupt Number 7 */
 static void IPC_Interrupt_User_7(void)
 {
@@ -775,7 +920,7 @@ static void IPC_Interrupt_User_15(void)
 }
 
 
-#elif defined (CY_IP_M33SYSCPUSS)
+#elif defined(CY_IP_M33SYSCPUSS) && !defined(CY_IP_M55APPCPUSS)
 /* ISR for IPC Interrupt Number 1 */
 static void IPC_Interrupt_User_1(void)
 {
@@ -841,6 +986,201 @@ static void IPC_Interrupt_User_4(void)
 
 #endif /* if defined (CY_IP_M7CPUSS) */
 
+#if defined(CY_IP_M55APPCPUSS)
+/* Customer NVIC/INTR_MASK snapshot for the free IPC interrupt structures used
+ * by this test - saved before Cy_SysInt_Init() and restored unconditionally
+ * before each pass returns. Mirrors SelfTest_IPC_PPCA's PpcaRestoreState()
+ * pattern (stl/ipc_ppca/SelfTest_IPC_PPCA.c). */
+typedef struct
+{
+    uint32_t intrMask;
+    uint32_t isrVector;
+    uint32_t nvicPriority;
+    uint8_t nvicEnabled;
+} stlIpc_SavedIntr_t;
+
+static stlIpc_SavedIntr_t
+    stlIpc_savedState[8]; /* indexed by local structure 0..7 */
+
+static void SelfTest_IPC_SaveNvicState(const stlIpc_Pass_t* pass)
+{
+    for (uint32_t i = pass->intrStart; i <= pass->intrEnd; i++)
+    {
+        uint32_t local = i - pass->intrBase;
+        IRQn_Type irqN = pass->irqIsrTable[local].irqn;
+        stlIpc_savedState[local].intrMask =
+            Cy_IPC_Drv_GetInterruptMask(Cy_IPC_Drv_GetIntrBaseAddr(i));
+        stlIpc_savedState[local].isrVector = NVIC_GetVector(irqN);
+        stlIpc_savedState[local].nvicPriority = NVIC_GetPriority(irqN);
+        stlIpc_savedState[local].nvicEnabled =
+            (NVIC_GetEnableIRQ(irqN) != 0U) ? 1U : 0U;
+    }
+}
+
+
+static void SelfTest_IPC_RestoreNvicState(const stlIpc_Pass_t* pass)
+{
+    for (uint32_t i = pass->intrStart; i <= pass->intrEnd; i++)
+    {
+        uint32_t local = i - pass->intrBase;
+        IRQn_Type irqN = pass->irqIsrTable[local].irqn;
+        IPC_INTR_STRUCT_Type* intrPtr = Cy_IPC_Drv_GetIntrBaseAddr(i);
+        uint32_t raw = Cy_IPC_Drv_GetInterruptStatus(intrPtr);
+
+        /* Disable first so a leftover pending bit cannot dispatch to the
+         * customer ISR with a stale INTR_MASK still in place. */
+        NVIC_DisableIRQ(irqN);
+
+        /* Clear whatever this test left pending before handing the
+         * structure back. */
+        Cy_IPC_Drv_ClearInterrupt(intrPtr, Cy_IPC_Drv_ExtractReleaseMask(raw),
+                                  Cy_IPC_Drv_ExtractAcquireMask(raw));
+
+        NVIC_SetVector(irqN, stlIpc_savedState[local].isrVector);
+        NVIC_SetPriority(irqN, stlIpc_savedState[local].nvicPriority);
+        Cy_IPC_Drv_SetInterruptMask(
+            intrPtr,
+            Cy_IPC_Drv_ExtractReleaseMask(stlIpc_savedState[local].intrMask),
+            Cy_IPC_Drv_ExtractAcquireMask(stlIpc_savedState[local].intrMask));
+
+        if (0U != stlIpc_savedState[local].nvicEnabled)
+        {
+            NVIC_EnableIRQ(irqN);
+        }
+    }
+
+    /* Release any channel locks left from an interrupted run. */
+    for (uint32_t ch = pass->chStart; ch <= pass->chEnd; ch++)
+    {
+        IPC_STRUCT_Type* ipcPtr = Cy_IPC_Drv_GetIpcBaseAddress(ch);
+        if (Cy_IPC_Drv_IsLockAcquired(ipcPtr))
+        {
+            (void)Cy_IPC_Drv_LockRelease(ipcPtr, 0U);
+        }
+    }
+}
+
+
+static uint8_t SelfTest_IPC_RunPass(const stlIpc_Pass_t* pass)
+{
+    uint8_t ret = OK_STATUS;
+    uint32_t chMask = 0U;
+    cy_en_ipcdrv_status_t ipcStatus;
+    cy_en_sysint_status_t sysintStatus = CY_SYSINT_SUCCESS;
+
+    for (uint32_t ch = pass->chStart; ch <= pass->chEnd; ch++)
+    {
+        chMask |= GET_IPC_CH_NOTIFY_MASK(ch - pass->chBase);
+    }
+
+    SelfTest_IPC_SaveNvicState(pass);
+
+    for (uint32_t i = pass->intrStart; i <= pass->intrEnd; i++)
+    {
+        const stlIpc_IrqIsr_t* entry = &pass->irqIsrTable[i - pass->intrBase];
+        const cy_stc_sysint_t cfg = { .intrSrc      = entry->irqn,
+                                      .intrPriority = IPC_PRIORITY };
+        sysintStatus = Cy_SysInt_Init(&cfg, entry->isr);
+        if (sysintStatus != CY_SYSINT_SUCCESS)
+        {
+            break;
+        }
+    }
+
+    if (CY_SYSINT_SUCCESS != sysintStatus)
+    {
+        ret = ERROR_STATUS;
+    }
+
+    if (OK_STATUS == ret)
+    {
+        for (uint32_t i = pass->intrStart; i <= pass->intrEnd; i++)
+        {
+            NVIC_EnableIRQ(pass->irqIsrTable[i - pass->intrBase].irqn);
+        }
+        for (uint32_t i = pass->intrStart; i <= pass->intrEnd; i++)
+        {
+            Cy_IPC_Drv_SetInterruptMask(Cy_IPC_Drv_GetIntrBaseAddr(i), chMask,
+                                        chMask);
+        }
+    }
+
+    for (uint32_t channel = pass->chStart; channel <= pass->chEnd; channel++)
+    {
+        for (uint32_t intrr = pass->intrStart; intrr <= pass->intrEnd; intrr++)
+        {
+            ipcStatus = Cy_IPC_Drv_LockAcquire(Cy_IPC_Drv_GetIpcBaseAddress(channel));
+
+            if (ipcStatus != CY_IPC_DRV_SUCCESS)
+            {
+                ret = ERROR_STATUS;
+            }
+            else
+            {
+                Cy_IPC_Drv_WriteDDataValue(Cy_IPC_Drv_GetIpcBaseAddress(channel),
+                                           (uint32_t*)stlIpc_writeMesg0);
+
+                Cy_IPC_Drv_AcquireNotify(Cy_IPC_Drv_GetIpcBaseAddress(channel),
+                                         IPC_INT_NOTIFY_MASK(intrr - pass->intrBase));
+
+                uint32_t locStatus = 0;
+                uint32_t timeout = 1000000;
+                do
+                {
+                    locStatus = stlIpc_chRx[channel - pass->chBase];
+                    if (timeout > 0UL)
+                    {
+                        Cy_SysLib_DelayUs(1);
+                        --timeout;
+                        if (0UL == timeout)
+                        {
+                            locStatus |= (1UL << 16UL);
+                        }
+                    }
+                } while (0UL == locStatus);
+
+                if (0U != (locStatus & 0x10000UL))
+                {
+                    ret = ERROR_STATUS;
+                }
+                else
+                {
+                    stlIpc_chRx[channel - pass->chBase] = 0U;
+                    ipcStatus =
+                        Cy_IPC_Drv_LockRelease(Cy_IPC_Drv_GetIpcBaseAddress(channel),
+                                               IPC_INT_REL_MASK(intrr - pass->intrBase));
+                    if (ipcStatus != CY_IPC_DRV_SUCCESS)
+                    {
+                        ret = ERROR_STATUS;
+                    }
+                    else
+                    {
+                        stlIpc_writeMesg0[0]++;
+                        stlIpc_writeMesg0[1]++;
+                    }
+                }
+            }
+
+            if (OK_STATUS != ret)
+            {
+                break;
+            }
+        }
+
+        if (OK_STATUS != ret)
+        {
+            break;
+        }
+    }
+
+    SelfTest_IPC_RestoreNvicState(pass);
+
+    return ret;
+}
+
+
+#endif /* defined(CY_IP_M55APPCPUSS) */
+
 /*******************************************************************************
  * Function Name: SelfTest_IPC
  *******************************************************************************
@@ -859,6 +1199,20 @@ uint8_t SelfTest_IPC(void)
 {
     /* Function result */
     uint8_t ret = OK_STATUS;
+    #if defined(CY_IP_M55APPCPUSS)
+    #if defined(COMPONENT_CM33)
+    /* CM33 has NVIC access to both instances (confirmed from the device
+     * header), so it tests IPC0 (its own) and IPC1 (shared with CM55). */
+    ret = SelfTest_IPC_RunPass(&stlIpc_ipc0Pass);
+    if (OK_STATUS == ret)
+    {
+        ret = SelfTest_IPC_RunPass(&stlIpc_ipc1Pass);
+    }
+    #else
+    ret = SelfTest_IPC_RunPass(&stlIpc_ipc1Pass);
+    #endif /* defined(COMPONENT_CM33) */
+    return ret;
+    #else /* if defined(CY_IP_M55APPCPUSS)*/
     uint32_t IPC_CH_REL_MASK = 0, IPC_CH_NOTIFY_MASK = 0;
     cy_en_ipcdrv_status_t ipcStatus = CY_IPC_DRV_ERROR;
     cy_en_sysint_status_t sysint_init_status;
@@ -872,7 +1226,7 @@ uint8_t SelfTest_IPC(void)
         IPC_CH_NOTIFY_MASK |= (uint32_t)(GET_IPC_CH_NOTIFY_MASK((i)));
     }
 
-    #if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+    #if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
     sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig1, IPC_Interrupt_User_1);
     if (CY_SYSINT_SUCCESS == sysint_init_status)
     {
@@ -898,7 +1252,7 @@ uint8_t SelfTest_IPC(void)
     {
         sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig7, IPC_Interrupt_User_7);
     }
-    #elif defined (CY_IP_M4CPUSS)
+    #elif defined(CY_IP_M4CPUSS)
     sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig7, IPC_Interrupt_User_7);
     if (CY_SYSINT_SUCCESS == sysint_init_status)
     {
@@ -932,7 +1286,54 @@ uint8_t SelfTest_IPC(void)
     {
         sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig15, IPC_Interrupt_User_15);
     }
-    #elif defined (CY_IP_M33SYSCPUSS)
+    #elif defined(CY_IP_M33SYSCPUSS)
+    #if defined(CY_IP_M55APPCPUSS)
+    #if defined(COMPONENT_CM33)
+    sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig5, IPC_Interrupt_User_5);
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig6, IPC_Interrupt_User_6);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig7, IPC_Interrupt_User_7);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig8, IPC_Interrupt_User_8);
+    }
+    #else /* if defined(COMPONENT_CM33)*/
+    sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig1, IPC_Interrupt_User_1);
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig2, IPC_Interrupt_User_2);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig3, IPC_Interrupt_User_3);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig4, IPC_Interrupt_User_4);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status =  Cy_SysInt_Init(&stlIpc_intConfig5, IPC_Interrupt_User_5);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig6, IPC_Interrupt_User_6);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig7, IPC_Interrupt_User_7);
+    }
+    if (CY_SYSINT_SUCCESS == sysint_init_status)
+    {
+        sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig8, IPC_Interrupt_User_8);
+    }
+    #endif /* if defined(COMPONENT_CM33) */
+    #else /* if defined(CY_IP_M55APPCPUSS) */
     sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig1, IPC_Interrupt_User_1);
     if (CY_SYSINT_SUCCESS == sysint_init_status)
     {
@@ -948,6 +1349,7 @@ uint8_t SelfTest_IPC(void)
         sysint_init_status = Cy_SysInt_Init(&stlIpc_intConfig4, IPC_Interrupt_User_4);
     }
     #endif /* if (CPUSS_IPC_IRQ_NR == 4U) */
+    #endif /* if defined(CY_IP_M55APPCPUSS) */
     #endif /* if defined (CY_IP_M7CPUSS) */
 
     if (CY_SYSINT_SUCCESS != sysint_init_status)
@@ -957,7 +1359,7 @@ uint8_t SelfTest_IPC(void)
 
     if (OK_STATUS == ret)
     {
-        #if (defined (CY_IP_M7CPUSS) || defined (CY_M4CPUSS_V2_IRQ_MUXING))
+        #if (defined(CY_IP_M7CPUSS) || defined(CY_M4CPUSS_V2_IRQ_MUXING))
         NVIC_EnableIRQ(NvicMux0_IRQn);
         NVIC_EnableIRQ(NvicMux1_IRQn);
         NVIC_EnableIRQ(NvicMux2_IRQn);
@@ -965,7 +1367,7 @@ uint8_t SelfTest_IPC(void)
         NVIC_EnableIRQ(NvicMux4_IRQn);
         NVIC_EnableIRQ(NvicMux5_IRQn);
         NVIC_EnableIRQ(NvicMux6_IRQn);
-        #elif defined (CY_IP_M4CPUSS)
+        #elif defined(CY_IP_M4CPUSS)
         NVIC_EnableIRQ(IPC7_INTERRUPT);
         NVIC_EnableIRQ(IPC8_INTERRUPT);
         NVIC_EnableIRQ(IPC9_INTERRUPT);
@@ -975,13 +1377,31 @@ uint8_t SelfTest_IPC(void)
         NVIC_EnableIRQ(IPC13_INTERRUPT);
         NVIC_EnableIRQ(IPC14_INTERRUPT);
         NVIC_EnableIRQ(IPC15_INTERRUPT);
-        #elif defined (CY_IP_M33SYSCPUSS)
+        #elif defined(CY_IP_M33SYSCPUSS)
+        #if defined(CY_IP_M55APPCPUSS)
+        #if defined(COMPONENT_CM33)
+        NVIC_EnableIRQ(IPC5_INTERRUPT);
+        NVIC_EnableIRQ(IPC6_INTERRUPT);
+        NVIC_EnableIRQ(IPC7_INTERRUPT);
+        NVIC_EnableIRQ(IPC8_INTERRUPT);
+        #else
+        NVIC_EnableIRQ(IPC1_INTERRUPT);
+        NVIC_EnableIRQ(IPC2_INTERRUPT);
+        NVIC_EnableIRQ(IPC3_INTERRUPT);
+        NVIC_EnableIRQ(IPC4_INTERRUPT);
+        NVIC_EnableIRQ(IPC5_INTERRUPT);
+        NVIC_EnableIRQ(IPC6_INTERRUPT);
+        NVIC_EnableIRQ(IPC7_INTERRUPT);
+        NVIC_EnableIRQ(IPC8_INTERRUPT);
+        #endif /* if defined(COMPONENT_CM33) */
+        #else /* if defined(CY_IP_M55APPCPUSS) */
         NVIC_EnableIRQ(IPC1_INTERRUPT);
         NVIC_EnableIRQ(IPC2_INTERRUPT);
         #if (CPUSS_IPC_IRQ_NR == 4U)
         NVIC_EnableIRQ(IPC3_INTERRUPT);
         NVIC_EnableIRQ(IPC4_INTERRUPT);
         #endif /* if (CPUSS_IPC_IRQ_NR == 4U) */
+        #endif /* if defined(CY_IP_M55APPCPUSS) */
         #endif /* if defined (CY_IP_M7CPUSS) */
     }
 
@@ -1007,7 +1427,7 @@ uint8_t SelfTest_IPC(void)
             }
             if (OK_STATUS == ret)
             {
-                #if (defined (CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
+                #if (defined(CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
                 Cy_IPC_Drv_WriteDataValue(Cy_IPC_Drv_GetIpcBaseAddress((uint32_t)channel), stlIpc_writeMesg0);
                 #else
                 Cy_IPC_Drv_WriteDDataValue(Cy_IPC_Drv_GetIpcBaseAddress(
@@ -1035,7 +1455,7 @@ uint8_t SelfTest_IPC(void)
 
                         if (0UL == timeout)
                         {
-                            locStatus |= (1UL<<16UL);
+                            locStatus |= (1UL << 16UL);
                         }
                     }
                 } while (0UL == locStatus);
@@ -1059,7 +1479,7 @@ uint8_t SelfTest_IPC(void)
 
                 if (OK_STATUS == ret)
                 {
-                    #if (defined (CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
+                    #if (defined(CY_IP_M4CPUSS) && (CY_IP_M4CPUSS_VERSION == 1))
                     stlIpc_writeMesg0++;
                     #else
                     stlIpc_writeMesg0[0]++;
@@ -1080,7 +1500,10 @@ uint8_t SelfTest_IPC(void)
         }
     }
     return ret;
+    #endif /* defined(CY_IP_M55APPCPUSS) */
 }
 
 
-#endif /* if (defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC)) */
+#endif \
+    /* if ((defined (CY_IP_M4CPUSS) || defined (CY_IP_M7CPUSS) || defined (CY_IP_MXIPC)) &&
+       !defined(COMPONENT_PPCA_DEVICE)) */

@@ -8,7 +8,7 @@ The ModusToolbox™ Safety Test Library (mtb-stl) provides functional safety API
 
 - IEC 60730 Class B and IEC 61508 SIL 2 compliant self-test routines
 - CPU register and execution tests
-- SRAM and Flash memory tests
+- SRAM, Flash, and RRAM memory tests
 - Clock frequency monitoring
 - Interrupt functionality verification
 - Scalable architecture for different MCU families
@@ -42,12 +42,12 @@ Invoke the relevant self-test functions at startup or periodically in your appli
 
 Detailed integration examples are split into dedicated guides:
 
-- [Core self-tests](guides/getting-started.md) - Demonstrates CPU, startup configuration register, FPU register, watchdog, and Digital I/O modules.
-- [Memory and storage integrity self-tests](guides/memory-tests.md) - Demonstrates SRAM, stack, Flash integrity, and ECC modules.
-- [Clock, interrupt, timer, and PWM self-tests](guides/clock-and-timing-tests.md) - Demonstrates interrupt, clock, timer/counter, PWM, and PWM GateKill modules.
+- [Core self-tests](guides/getting-started.md) - Demonstrates CPU (including MVE registers), startup configuration register, FPU register, watchdog, and Digital I/O modules.
+- [Memory and storage integrity self-tests](guides/memory-tests.md) - Demonstrates SRAM, stack, Flash and RRAM integrity, external memory CRC, ECC, MPU, SMPU, and PPU modules.
+- [Clock, interrupt, timer, and PWM self-tests](guides/clock-and-timing-tests.md) - Demonstrates interrupt, clock, clock supervisor, timer/counter, PWM, and PWM GateKill modules.
 - [Communication interface self-tests](guides/serial-and-fieldbus-tests.md) - Demonstrates I2C, SPI, UART, and CAN FD modules.
-- [Analog and mixed-signal self-tests](guides/analog-and-mixed-signal-tests.md) - Demonstrates ADC, DAC, OPAMP, LPCOMP, HWFILT3P3Z, and ATOP modules.
-- [Advanced hardware block self-tests](guides/advanced-control-and-accelerator-tests.md) - Demonstrates CLB, EPU, IPC, PPCA IPC, DMA DW, MOTIF, and CORDIC modules.
+- [Analog and mixed-signal self-tests](guides/analog-and-mixed-signal-tests.md) - Demonstrates ADC, DAC, OPAMP, LPCOMP, PTCOMP, HWFILT3P3Z, and ATOP modules.
+- [Advanced hardware block self-tests](guides/advanced-control-and-accelerator-tests.md) - Demonstrates CLB, EPU, IPC, PPCA IPC, DMA DW, HPDMA, MOTIF, and CORDIC modules.
 
 # Industry Standards and Compliance
 

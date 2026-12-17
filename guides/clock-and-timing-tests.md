@@ -32,7 +32,7 @@ the `Period` value you set in the Device Configurator (`CYBSP_TIMER_INTR_TEST_co
 - Size the counter period so it overflows that many times in 1000 us. In other words, set the terminal-count
   period to approximately `1000 us / target_count`, expressed in counter input-clock cycles.
 - Match the timer configuration to the selected header pass window. For PSOC™ 4 devices,
-  `stl/intr/SelfTest_Interrupt.h` uses the `9`/`15` pass window. For PSOC™ 6, PSOC™ Control C3, XMC7000, and XMC5000 devices, it uses the `22`/`27`
+  `stl/intr/SelfTest_Interrupt.h` uses the `9`/`15` pass window. For PSOC™ 6, PSOC™ Control C3, PSOC™ Edge E84, XMC7000, and XMC5000 devices, it uses the `22`/`27`
   pass window. Configure the counter period for the actual counter input clock in your project so the counter
   still produces about 22 to 27 overflows during the fixed 1000 us measurement window.
 
@@ -112,26 +112,29 @@ Configure the TCPWM timer in the Device Configurator with the appropriate clock 
 
 ![Device Configurator TCPWM timer configured for the clock self-test with Timer-Counter mode and terminal count interrupt enabled](../images/clock_tcpwm_config.png)
 
-These screenshot values are specific to one PSOC™ Control C3 M6 configuration. Do not copy the `35000` values blindly to your project. The portable configuration rule is:
+These screenshot values are specific to one PSOC™ Control C3 M6 configuration. The portable configuration rule is:
 
 - Use a dedicated TCPWM counter for the clock self-test.
-- Set TCPWM mode to `Timer - Counter` with continuous run, up-counting, and prescaler divide-by-1.
+- Set TCPWM mode to `Timer - Counter` with continuous run and up-counting.
 - Enable the terminal count interrupt. Depending on the device family and configurator version, this appears as `TC` or `Overflow and Underflow`.
 - Drive that TCPWM counter from a fixed high-frequency clock that is independent from the WDT reference clock.
-- Size the timer for a 1000 us measurement window.
 
 Base the configuration on the clock path that actually feeds the selected TCPWM counter in your project:
 
 - determine the real timer input frequency from the chosen peripheral or HF clock source
-- compute `Period` and `Compare0` from that frequency using the 1000 us rule above
 - on PSOC™ Control C3 devices, make sure `STL_CLOCK_SOURCE_HFCLOCK` matches the HF clock index driving the timer
 
-To confirm the formula, a few worked examples:
+To enshure the succesefull test complition we need to config our test TCPWM's prescaler so that period could fit inside the TCPWM's period register:
 
-- 35 MHz timer clock -> `Period = 35000`, `Compare0 = 35000`
-- 48 MHz timer clock -> `Period = 48000`, `Compare0 = 48000`
-- 350 MHz timer clock -> `Period = 350000`, `Compare0 = 350000`
-- 32.768 MHz timer clock -> `Period = 32768`, `Compare0 = 32768`
+`Max Timer Period` >= Timer freq / Timer prescaler / 1,000
+
+Example for 16-bit timer:
+
+`65535` >= `400000000 / 1 / 1000` - the statement is false => We should increase prescaler
+
+`65535` >= `400000000 / 8 / 1000` - the statement is true (We should use the smallest possible prescaler)
+
+For 32-bit TCPWM its `4294967295` insted of `65535`
 
 Always start from the actual input frequency of the TCPWM counter in your project. Do not match these numbers to a device name — the same device family can run at a different frequency depending on your clock configuration.
 
@@ -143,7 +146,7 @@ DEFINES+=STL_CLOCK_SOURCE_HFCLOCK=0u
 
 The test returns `PASS_COMPLETE_STATUS` when measurement is complete.
 
-The following is an example of a self-test on the Clock block:
+The following example prepares the WDT reference and the TCPWM timer of the Clock self-test:
 
 ```c
 /* Initialize the free-running WDT as the clock self-test reference */
@@ -195,9 +198,27 @@ NVIC_EnableIRQ(intrCfg.intrSrc);
 /* Enable timer and interrupt */
 Cy_TCPWM_Counter_Enable(CYBSP_CLOCK_TEST_TIMER_HW, CYBSP_CLOCK_TEST_TIMER_NUM);
 Cy_TCPWM_SetInterruptMask(CYBSP_CLOCK_TEST_TIMER_HW, CYBSP_CLOCK_TEST_TIMER_NUM, CY_TCPWM_INT_ON_TC);
+```
 
+Then call the self-test periodically until it completes:
+
+```c
 /* Call periodically; result is final only when PASS_COMPLETE_STATUS is returned */
 uint8_t status = SelfTest_Clock(CYBSP_CLOCK_TEST_TIMER_HW, CYBSP_CLOCK_TEST_TIMER_NUM);
+if ((PASS_COMPLETE_STATUS != status) && (PASS_STILL_TESTING_STATUS != status))
+{
+    /* Handle clock frequency test failure */
+}
+```
+
+On PSOC™ Edge E84, `SelfTest_Clock()` takes the index of the HF clock that feeds the TCPWM peripheral group as a third argument, and `STL_CLOCK_SOURCE_HFCLOCK` is not used:
+
+```c
+/* Call periodically; result is final only when PASS_COMPLETE_STATUS is returned.
+ * Pass the HF clock index that feeds the TCPWM peripheral group as the third argument.
+ * HF10 typically feeds peri group 1 on PSE84; adjust it to the HF clock that drives
+ * CYBSP_CLOCK_TEST_TIMER. */
+uint8_t status = SelfTest_Clock(CYBSP_CLOCK_TEST_TIMER_HW, CYBSP_CLOCK_TEST_TIMER_NUM, 10u);
 if ((PASS_COMPLETE_STATUS != status) && (PASS_STILL_TESTING_STATUS != status))
 {
     /* Handle clock frequency test failure */
@@ -482,9 +503,14 @@ in the project's root Makefile to match the HF clock that actually drives it, fo
 DEFINES+=STL_PWM_SOURCE_HFCLOCK=0u
 ```
 
+On PSOC™ Edge E84 the HF clock index is instead passed directly at runtime as the
+`clk_source` parameter of `SelfTest_PWM()`. Pass the index of the HF clock that drives the TCPWM peripheral
+clock group. On PSE84, HF10 at 100 MHz typically feeds peri group 1. Adjust the index to match the HF clock
+that actually feeds the counter in your hardware configuration; the Edge example below shows the call.
+
 How the output is sampled differs by device family, which changes whether you need to wire a pin:
 
-- **PSOC™ Control C3, XMC7000, and XMC5000** (TCPWM v2 and later): the test reads the PWM
+- **PSOC™ Control C3, PSOC™ Edge E84, XMC7000, and XMC5000** (TCPWM v2 and later): the test reads the PWM
   line-out status register directly, so the pin arguments to `SelfTest_PWM()` are ignored and no external pin
   wiring is required. The example still passes the generated `PWM_IN_PIN` alias so the same code compiles on
   devices that need it.
@@ -510,6 +536,30 @@ if (PWM_INIT_ERROR_STATUS != status)
      * ignored because the test samples the PWM line-out status register; they
      * are still passed for portability with devices that read a GPIO. */
     status = SelfTest_PWM(PWM_IN_PIN_PORT, PWM_IN_PIN_NUM);
+    if (OK_STATUS != status)
+    {
+        /* Handle PWM self-test failure */
+    }
+}
+
+/* Release the PWM peripheral and its interrupt after the test */
+SelfTest_PWM_DeInit((IRQn_Type)CYBSP_PWM_IRQ);
+```
+
+On PSOC™ Edge E84, pass the HF clock index as the third argument:
+
+```c
+/* Initialize the dedicated PWM instance (configured in Device Configurator as
+ * CYBSP_PWM). SelfTest_PWM_init configures the PWM, installs the self-test ISR
+ * on the terminal-count event, enables the interrupt, and stores the context. */
+uint8_t status = SelfTest_PWM_init(CYBSP_PWM_HW, CYBSP_PWM_NUM,
+                                   &CYBSP_PWM_config, (IRQn_Type)CYBSP_PWM_IRQ);
+if (PWM_INIT_ERROR_STATUS != status)
+{
+    /* Pass the HF clock index that feeds the TCPWM peripheral group as the third
+     * argument. HF10 (100 MHz) typically feeds peri group 1 on PSE84; adjust the
+     * index to match the HF clock that drives CYBSP_PWM. */
+    status = SelfTest_PWM(PWM_IN_PIN_PORT, PWM_IN_PIN_NUM, 10u);
     if (OK_STATUS != status)
     {
         /* Handle PWM self-test failure */
@@ -575,6 +625,8 @@ if (ERROR_STATUS != status)
 /* Phase 2: assert the kill in software so the counter stops; the gate-kill
  * test is now expected to report OK_STATUS. */
 Cy_TCPWM_TriggerStopOrKill_Single(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
+/* The counter stops at the next count clock after the kill trigger */
+Cy_SysLib_DelayUs(1U);
 status = SelfTest_PWM_GateKill(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
 if (OK_STATUS != status)
 {
@@ -584,3 +636,68 @@ if (OK_STATUS != status)
 /* Release the PWM after the test */
 Cy_TCPWM_PWM_Disable(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
 ```
+
+## PWM GateKill output verification
+
+`SelfTest_PWM_GateKill_Outputs()` verifies a stopped counter, both internal outputs
+and the specified digital pads on PSOC™ Control C3, PSOC™ Edge, and XMC5000/7000 devices (TCPWM v2+).
+Where PDL provides KILL status, the test also requires active Kill suppression.
+
+Use STOP_ON_KILL with `immediateKill=true`, a continuously active count clock
+of at least 100 kHz, and exclusive resources. Prevent concurrent GPIO port
+configuration updates. Start PWM, establish activity, apply Kill, then call the API.
+For routing coverage, confirm transitions on the same pads before Kill.
+
+Either port in `stl_pwm_gatekill_pins_t` may be NULL to omit that pad. Pass NULL
+for `pins`, or omit both ports, for internal-only verification without GPIO access.
+This mode does not verify physical pins or routing. Expected bits are main (bit 0) and complementary (bit 1),
+derived from CONTROL Kill polarity or XMC output inversion, not observed levels.
+
+```c
+const uint32_t expectedLevels = 0UL;
+const stl_pwm_gatekill_pins_t pins =
+{
+    CYBSP_PWM_GATEKILL_OUT_PORT, CYBSP_PWM_GATEKILL_OUT_PIN, NULL, 0U
+};
+cy_stc_tcpwm_pwm_config_t config = CYBSP_PWM_GATEKILL_config;
+config.killMode = CY_TCPWM_PWM_STOP_ON_KILL;
+config.immediateKill = true;
+config.clockPrescaler = CY_TCPWM_PWM_PRESCALER_DIVBY_1;
+config.period0 = 1000UL;
+config.period1 = 1000UL;
+config.compare0 = 500UL;
+config.compare1 = 500UL;
+config.enablePeriodSwap = false;
+config.enableCompareSwap = false;
+config.interruptSources = 0UL;
+#if defined(CY_IP_MXS40TCPWM)
+config.kill_line_polarity = (cy_en_kill_line_polarity_t)expectedLevels;
+#else
+config.invertPWMOut = expectedLevels & MTB_STL_PWM_LINE_OUT_HIGH;
+config.invertPWMOutN = (expectedLevels & MTB_STL_PWM_LINE_COMPL_OUT_HIGH) >> 1U;
+#endif
+if (CY_TCPWM_SUCCESS != Cy_TCPWM_PWM_Init(CYBSP_PWM_GATEKILL_HW,
+                                          CYBSP_PWM_GATEKILL_NUM, &config))
+{
+    return ERROR_STATUS;
+}
+Cy_TCPWM_PWM_Enable(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
+Cy_TCPWM_TriggerReloadOrIndex_Single(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
+Cy_SysLib_DelayUs((uint16_t)10U);
+uint8_t status = ERROR_STATUS;
+if ((Cy_TCPWM_PWM_GetStatus(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM) &
+     CY_TCPWM_PWM_STATUS_COUNTER_RUNNING) != 0UL)
+{
+    Cy_TCPWM_TriggerStopOrKill_Single(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
+    status = SelfTest_PWM_GateKill_Outputs(CYBSP_PWM_GATEKILL_HW,
+                                           CYBSP_PWM_GATEKILL_NUM,
+                                           expectedLevels, &pins);
+}
+Cy_TCPWM_PWM_Disable(CYBSP_PWM_GATEKILL_HW, CYBSP_PWM_GATEKILL_NUM);
+```
+
+The counter must stop within 100 us of polling delays and outputs settle within
+10 us of stopping. Requested delays total 30 to 130 us, plus execution overhead.
+Returns `OK_STATUS`, `ERROR_BAD_PARAM`, `MTB_STL_ERROR_TIMEOUT` or `ERROR_STATUS`.
+The application handles recovery. Digital sampling can miss short pulses and
+does not measure drive strength; software Kill does not exercise an external fault route.

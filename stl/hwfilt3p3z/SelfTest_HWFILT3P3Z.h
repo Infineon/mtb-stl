@@ -247,7 +247,7 @@ uint8_t SelfTest_HWFILT3P3Z(PPCA_HWFILT3P3Z_SS_Type* base, uint8_t channel);
  */
 
 /** Maximum HWFILT3P3Z filter instance index for HPPASS (3 instances: 0..2). */
-#define HWFILT3P3Z_HPPASS_MAX_IDX   (2U)
+#define HWFILT3P3Z_HPPASS_MAX_IDX   (CY_HPPASS_HWFILT3P3Z_NUM_INSTANCE - 1U)
 
 /** \} group_hwfilt3p3z_macros */
 

@@ -81,6 +81,39 @@
  * \{
  */
 
+#if defined(SELFTEST_PSE8X_FAMILY)
+/*******************************************************************************
+* Function Name: SelfTest_PWM
+****************************************************************************//**
+*
+* This function performs the PWM test and verifies that the duty cycle set is actually achieved
+* in the output.
+*
+* \param pinbase
+* The pointer to the GPIO port instance to which the PWM pin is connected.
+*
+* \param pinNum
+* The GPIO pin number to which the PWM pin is connected.
+*
+* \param clk_source
+* (PSOC Edge E84 only) The HF clock index that feeds the PWM counter, used to compute
+* the 1 ms test period at run time. Pass the index of the HF clock that drives the TCPWM
+* peripheral clock group, for example 10u on PSE84 where HF10 feeds peri group 1.
+* This parameter is not present on other device families.
+*
+* \note
+* The pin parameters passed for PSOC Edge E84
+* devices will be ignored. Use a PWM/TCPWM instance dedicated to the self-test while
+* the test is running; the measurement depends on the interrupt configured by
+* \ref SelfTest_PWM_init.
+*
+* \return
+*  \ref OK_STATUS (0) - Test passed <br>
+*  \ref ERROR_STATUS (1) - Test failed <br>
+*
+*******************************************************************************/
+uint8_t SelfTest_PWM(GPIO_PRT_Type* pinbase, uint32_t pinNum, uint32_t clk_source);
+#else
 /*******************************************************************************
 * Function Name: SelfTest_PWM
 ****************************************************************************//**
@@ -106,6 +139,7 @@
 *
 *******************************************************************************/
 uint8_t SelfTest_PWM(GPIO_PRT_Type* pinbase, uint32_t pinNum);
+#endif /* defined(SELFTEST_PSE8X_FAMILY) */
 
 /******************************************************************************
 * Function Name: SelfTest_PWM_init

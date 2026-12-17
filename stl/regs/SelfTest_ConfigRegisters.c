@@ -41,6 +41,8 @@
 #include "SelfTest_ConfigRegisters.h"
 #include "SelfTest_Flash.h"
 
+#if !defined(COMPONENT_PPCA_DEVICE)
+
 #if defined(SELFTEST_PSOC4_FAMILY)
 
 #if defined(CY_DEVICE_SERIES_PSOC_4100S_MAX)
@@ -742,17 +744,190 @@ static volatile uint32_t* stlRegs_regs32ToTest[] =
     &(GPIO_PRT23->CFG),
 };
 
+#elif defined(SELFTEST_PSE8X_FAMILY)
+
+#if !defined(SELFTEST_CFG_REGS_RRAM_BACKEND) || defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+static volatile uint32_t* stlRegs_regs32ToTest[] =
+{
+    /* Clock registers - SRSS-v2 path/root */
+    &(SRSS->CLK_PATH_SELECT[0]),
+    &(SRSS->CLK_PATH_SELECT[1]),
+    &(SRSS->CLK_PATH_SELECT[2]),
+    &(SRSS->CLK_PATH_SELECT[3]),
+    &(SRSS->CLK_PATH_SELECT[4]),
+    &(SRSS->CLK_PATH_SELECT[5]),
+    /* SRSS_NUM_HFROOT = 14 */
+    &(SRSS->CLK_ROOT_SELECT[0]),
+    &(SRSS->CLK_ROOT_SELECT[1]),
+    &(SRSS->CLK_ROOT_SELECT[2]),
+    &(SRSS->CLK_ROOT_SELECT[3]),
+    &(SRSS->CLK_ROOT_SELECT[4]),
+    &(SRSS->CLK_ROOT_SELECT[5]),
+    &(SRSS->CLK_ROOT_SELECT[6]),
+    &(SRSS->CLK_ROOT_SELECT[7]),
+    &(SRSS->CLK_ROOT_SELECT[8]),
+    &(SRSS->CLK_ROOT_SELECT[9]),
+    &(SRSS->CLK_ROOT_SELECT[10]),
+    &(SRSS->CLK_ROOT_SELECT[11]),
+    &(SRSS->CLK_ROOT_SELECT[12]),
+    &(SRSS->CLK_ROOT_SELECT[13]),
+    /* CLK_DIRECT_SELECT mirrors CLK_ROOT_SELECT count */
+    &(SRSS->CLK_DIRECT_SELECT[0]),
+    &(SRSS->CLK_DIRECT_SELECT[1]),
+    &(SRSS->CLK_DIRECT_SELECT[2]),
+    &(SRSS->CLK_DIRECT_SELECT[3]),
+    &(SRSS->CLK_DIRECT_SELECT[4]),
+    &(SRSS->CLK_DIRECT_SELECT[5]),
+    &(SRSS->CLK_DIRECT_SELECT[6]),
+    &(SRSS->CLK_DIRECT_SELECT[7]),
+    &(SRSS->CLK_DIRECT_SELECT[8]),
+    &(SRSS->CLK_DIRECT_SELECT[9]),
+    &(SRSS->CLK_DIRECT_SELECT[10]),
+    &(SRSS->CLK_DIRECT_SELECT[11]),
+    &(SRSS->CLK_DIRECT_SELECT[12]),
+    &(SRSS->CLK_DIRECT_SELECT[13]),
+    /* Top-level clock selects and outputs */
+    &(SRSS->CLK_SELECT),
+    &(SRSS->CLK_MF_SELECT),
+    &(SRSS->CLK_OUTPUT_SLOW),
+    &(SRSS->CLK_OUTPUT_FAST),
+    /* Oscillator/clock configuration registers */
+    &(SRSS->CLK_ECO_PRESCALE),
+    &(SRSS->CLK_ECO_STRUCT.CONFIG),
+    &(SRSS->CLK_IMO_CONFIG),
+    &(SRSS->CLK_IHO_CONFIG),
+    &(SRSS->CLK_PILO_CONFIG),
+    &(SRSS->CLK_ILO_CONFIG),
+    &(SRSS->CLK_WCO_CONFIG),
+    /* DPLL_LP banks: SRSS_NUM_DPLL_LP = 2 */
+    &(SRSS->CLK_DPLL_LP[0].CONFIG),
+    &(SRSS->CLK_DPLL_LP[0].CONFIG2),
+    &(SRSS->CLK_DPLL_LP[0].CONFIG3),
+    &(SRSS->CLK_DPLL_LP[0].CONFIG4),
+    &(SRSS->CLK_DPLL_LP[0].CONFIG5),
+    &(SRSS->CLK_DPLL_LP[1].CONFIG),
+    &(SRSS->CLK_DPLL_LP[1].CONFIG2),
+    &(SRSS->CLK_DPLL_LP[1].CONFIG3),
+    &(SRSS->CLK_DPLL_LP[1].CONFIG4),
+    &(SRSS->CLK_DPLL_LP[1].CONFIG5),
+    /* DPLL_HP banks: SRSS_NUM_DPLL_HP = 1 */
+    &(SRSS->CLK_DPLL_HP[0].CONFIG),
+    &(SRSS->CLK_DPLL_HP[0].CONFIG2),
+    &(SRSS->CLK_DPLL_HP[0].CONFIG3),
+    &(SRSS->CLK_DPLL_HP[0].CONFIG4),
+    &(SRSS->CLK_DPLL_HP[0].CONFIG5),
+    &(SRSS->CLK_DPLL_HP[0].DUTYCAL_CTRL),
+
+    /* HSIOM registers (22 ports) */
+    &(HSIOM_PRT0->PORT_SEL0),
+    &(HSIOM_PRT0->PORT_SEL1),
+    &(HSIOM_PRT1->PORT_SEL0),
+    &(HSIOM_PRT1->PORT_SEL1),
+    &(HSIOM_PRT2->PORT_SEL0),
+    &(HSIOM_PRT2->PORT_SEL1),
+    &(HSIOM_PRT3->PORT_SEL0),
+    &(HSIOM_PRT3->PORT_SEL1),
+    &(HSIOM_PRT4->PORT_SEL0),
+    &(HSIOM_PRT4->PORT_SEL1),
+    &(HSIOM_PRT5->PORT_SEL0),
+    &(HSIOM_PRT5->PORT_SEL1),
+    &(HSIOM_PRT6->PORT_SEL0),
+    &(HSIOM_PRT6->PORT_SEL1),
+    &(HSIOM_PRT7->PORT_SEL0),
+    &(HSIOM_PRT7->PORT_SEL1),
+    &(HSIOM_PRT8->PORT_SEL0),
+    &(HSIOM_PRT8->PORT_SEL1),
+    &(HSIOM_PRT9->PORT_SEL0),
+    &(HSIOM_PRT9->PORT_SEL1),
+    &(HSIOM_PRT10->PORT_SEL0),
+    &(HSIOM_PRT10->PORT_SEL1),
+    &(HSIOM_PRT11->PORT_SEL0),
+    &(HSIOM_PRT11->PORT_SEL1),
+    &(HSIOM_PRT12->PORT_SEL0),
+    &(HSIOM_PRT12->PORT_SEL1),
+    &(HSIOM_PRT13->PORT_SEL0),
+    &(HSIOM_PRT13->PORT_SEL1),
+    &(HSIOM_PRT14->PORT_SEL0),
+    &(HSIOM_PRT14->PORT_SEL1),
+    &(HSIOM_PRT15->PORT_SEL0),
+    &(HSIOM_PRT15->PORT_SEL1),
+    &(HSIOM_PRT16->PORT_SEL0),
+    &(HSIOM_PRT16->PORT_SEL1),
+    &(HSIOM_PRT17->PORT_SEL0),
+    &(HSIOM_PRT17->PORT_SEL1),
+    &(HSIOM_PRT18->PORT_SEL0),
+    &(HSIOM_PRT18->PORT_SEL1),
+    &(HSIOM_PRT19->PORT_SEL0),
+    &(HSIOM_PRT19->PORT_SEL1),
+    &(HSIOM_PRT20->PORT_SEL0),
+    &(HSIOM_PRT20->PORT_SEL1),
+    &(HSIOM_PRT21->PORT_SEL0),
+    &(HSIOM_PRT21->PORT_SEL1),
+
+    /* IO Pin registers (22 ports) */
+    &(GPIO_PRT0->CFG),
+    &(GPIO_PRT1->CFG),
+    &(GPIO_PRT2->CFG),
+    &(GPIO_PRT3->CFG),
+    &(GPIO_PRT4->CFG),
+    &(GPIO_PRT5->CFG),
+    &(GPIO_PRT6->CFG),
+    &(GPIO_PRT7->CFG),
+    &(GPIO_PRT8->CFG),
+    &(GPIO_PRT9->CFG),
+    &(GPIO_PRT10->CFG),
+    &(GPIO_PRT11->CFG),
+    &(GPIO_PRT12->CFG),
+    &(GPIO_PRT13->CFG),
+    &(GPIO_PRT14->CFG),
+    &(GPIO_PRT15->CFG),
+    &(GPIO_PRT16->CFG),
+    &(GPIO_PRT17->CFG),
+    &(GPIO_PRT18->CFG),
+    &(GPIO_PRT19->CFG),
+    &(GPIO_PRT20->CFG),
+    &(GPIO_PRT21->CFG),
+};
+#endif /* !defined(SELFTEST_CFG_REGS_RRAM_BACKEND) || defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+
 #endif /* SELFTEST device family blocks */
 
 #define CONF_REG_STARTUP_REG_COUNT        (sizeof(stlRegs_regs32ToTest) / sizeof(stlRegs_regs32ToTest[0u]))
 #define CONF_REG_STARTUP_REG_SIZE_BYTES   (CONF_REG_STARTUP_REG_COUNT * sizeof(uint32_t))
 
+#if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+#if (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE)
+#define CONF_REG_RRAM_STORAGE_SIZE_BYTES  \
+    (((CONF_REG_STARTUP_REG_SIZE_BYTES + CY_RRAM_BLOCK_SIZE_BYTES - 1u) / \
+      CY_RRAM_BLOCK_SIZE_BYTES) * CY_RRAM_BLOCK_SIZE_BYTES)
+#define CONF_REG_RRAM_STORAGE_WORDS       \
+    ((CONF_REG_RRAM_STORAGE_SIZE_BYTES + sizeof(uint32_t) - 1u) / sizeof(uint32_t))
+#define CONF_REG_RRAM_STORAGE_ADDR        \
+    (CONF_REG_RRAM_NVM_ADDR_BASE + CONF_REG_RRAM_NVM_SIZE - CONF_REG_RRAM_STORAGE_SIZE_BYTES)
+
+typedef char SelfTest_ConfigRegs_RramStorageFits_t[
+        (CONF_REG_RRAM_STORAGE_SIZE_BYTES <= CONF_REG_RRAM_NVM_SIZE) ? 1 : -1];
+
+/* The buffer to store RRAM-backed register copies. */
+static uint32_t stlRegs_rramBlockData[CONF_REG_RRAM_STORAGE_WORDS];
+#elif (STARTUP_CFG_REGS_MODE == CFG_REGS_CRC_MODE)
+#define CONF_REG_RRAM_CRC_STORAGE_WORDS  \
+    ((CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES + sizeof(uint32_t) - 1u) / sizeof(uint32_t))
+
+typedef char SelfTest_ConfigRegs_RramCrcStorageFits_t[
+        (CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES <= CONF_REG_RRAM_NVM_SIZE) ? 1 : -1];
+
+static uint32_t stlRegs_rramConfigRegData[CONF_REG_STARTUP_REG_COUNT];
+static uint32_t stlRegs_rramCrcBlockData[CONF_REG_RRAM_CRC_STORAGE_WORDS];
+#endif /* (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE) */
+#elif !defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
 /* The buffer to store Flash row. */
 #if !defined(CY_IP_MXFLASHC_VERSION_ECT)
 CY_ALIGN(4) static uint32_t flashRowData[CY_FLASH_SIZEOF_ROW/(sizeof(uint32_t))];
 #else
 CY_ALIGN(4) static uint32_t flashRowData[(2*CY_FLASH_SIZEOF_ROW)/(sizeof(uint32_t))];
 #endif
+#endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
 
 #if defined(SELFTEST_PSOC6_FAMILY)
 void SelfTests_Init_StartUp_ConfigReg(void)
@@ -782,11 +957,34 @@ static uint8_t SelfTests_Check_StartUp_Cfg_CRC(uint32_t Current_CRC);
  *  None.
  *
  * Return:
- *  CY_FLASH_DRV_SUCCESS - Writing to Flash is successful. <br>
- *  Other cy_en_flashdrv_status_t values - Writing to Flash is not successful.
- *  Refer to the Flash Driver PDL documentation for error codes.
+ *  CY_RRAM_SUCCESS - Writing to RRAM is successful when the RRAM backend is selected. <br>
+ *  CY_FLASH_DRV_SUCCESS - Writing to Flash is successful when the Flash backend is selected. <br>
+ *  Other cy_en_rram_status_t or cy_en_flashdrv_status_t values - Writing to nonvolatile storage is
+ *  not successful. Refer to the RRAM or Flash Driver PDL documentation for error codes.
  *
  ******************************************************************************/
+#if defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
+cy_en_rram_status_t SelfTests_Save_StartUp_ConfigReg(void)
+{
+    #if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+    (void)memset(stlRegs_rramBlockData, 0x00, sizeof(stlRegs_rramBlockData));
+
+    for (uint32_t i = 0u; i < CONF_REG_STARTUP_REG_COUNT; i++)
+    {
+        stlRegs_rramBlockData[i] = CY_GET_REG32(stlRegs_regs32ToTest[i]);
+    }
+
+    return Cy_RRAM_NvmWriteByteArray(RRAMC0,
+                                     (uint32_t)CONF_REG_RRAM_STORAGE_ADDR,
+                                     (const uint8_t*)stlRegs_rramBlockData,
+                                     (uint32_t)CONF_REG_RRAM_STORAGE_SIZE_BYTES);
+    #else /* if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+    return CY_RRAM_BAD_PARAM;
+    #endif /* if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+}
+
+
+#else /* if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
 cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void)
 {
     /* Fill Flash row with "0" */
@@ -852,6 +1050,9 @@ cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void)
 }
 
 
+#endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
+
+
 #elif (STARTUP_CFG_REGS_MODE == CFG_REGS_CRC_MODE)
 /*******************************************************************************
  * Function Name: SelfTests_Check_StartUp_Cfg_CRC
@@ -875,6 +1076,63 @@ cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void)
  ******************************************************************************/
 static uint8_t SelfTests_Check_StartUp_Cfg_CRC(uint32_t Current_CRC)
 {
+    #if defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
+    #if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+    uint8_t* regPointer = (uint8_t*)stlRegs_rramCrcBlockData;
+    uint8_t ret = ERROR_STATUS;
+    cy_en_rram_status_t status;
+
+    status = Cy_RRAM_TSReadByteArray(RRAMC0,
+                                     (uint32_t)CONF_REG_RRAM_CRC_STORAGE_ADDR,
+                                     (uint8_t*)stlRegs_rramCrcBlockData,
+                                     (uint32_t)CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES);
+    if (CY_RRAM_SUCCESS != status)
+    {
+        return ERROR_STATUS;
+    }
+
+    if (regPointer[CONF_REG_RRAM_CRC_SEMAPHORE_OFFSET] == CRC_STARTUP_SEMAPHORE)
+    {
+        /* Check if an intentional error should be made for testing */
+        #if (ERROR_IN_STARTUP_CONF_REG)
+
+        /* Make an artificial error in CRC */
+        Current_CRC++;
+        #endif /* End (ERROR_IN_STARTUP_CONF_REG) */
+
+        if ((regPointer[CONF_REG_RRAM_CRC_LO_OFFSET + 0u] == ((Current_CRC >> 0u) & 0xFFuL)) &&
+            (regPointer[CONF_REG_RRAM_CRC_LO_OFFSET + 1u] == ((Current_CRC >> 8u) & 0xFFuL)) &&
+            (regPointer[CONF_REG_RRAM_CRC_LO_OFFSET + 2u] == ((Current_CRC >> 16u) & 0xFFuL)) &&
+            (regPointer[CONF_REG_RRAM_CRC_LO_OFFSET + 3u] == ((Current_CRC >> 24u) & 0xFFuL)))
+        {
+            ret = PASS_COMPLETE_STATUS;
+        }
+    }
+    else
+    {
+        for (uint8_t i = 0u; i < sizeof(Current_CRC); i++)
+        {
+            regPointer[CONF_REG_RRAM_CRC_LO_OFFSET + i] =
+                (uint8_t)((Current_CRC >> (8u * i)) & 0xFFuL);
+        }
+
+        regPointer[CONF_REG_RRAM_CRC_SEMAPHORE_OFFSET] = CRC_STARTUP_SEMAPHORE;
+
+        status = Cy_RRAM_NvmWriteByteArray(RRAMC0,
+                                           (uint32_t)CONF_REG_RRAM_CRC_STORAGE_ADDR,
+                                           (const uint8_t*)stlRegs_rramCrcBlockData,
+                                           (uint32_t)CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES);
+        if (CY_RRAM_SUCCESS == status)
+        {
+            ret = CRC_SAVED_STATUS;
+        }
+    }
+
+    return ret;
+    #else /* if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+    return ERROR_STATUS;
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+    #else /* Flash implementation */
     uint8_t* regPointer;
     uint8_t  ret = ERROR_STATUS;
     cy_en_flashdrv_status_t status;
@@ -964,6 +1222,7 @@ static uint8_t SelfTests_Check_StartUp_Cfg_CRC(uint32_t Current_CRC)
     }
 
     return ret;
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
 }
 
 
@@ -992,12 +1251,26 @@ static uint8_t SelfTests_Check_StartUp_Cfg_CRC(uint32_t Current_CRC)
 uint8_t SelfTests_StartUp_ConfigReg(void)
 {
     #if (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE)
+    #if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+    return ERROR_STATUS;
+    #else
     uint32_t* cfgRegPointer;
     uint8_t ret = OK_STATUS;
     uint32_t tmp;
 
     /* Set the base address where configuration register copies are stored */
+    #if defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
+    if (CY_RRAM_SUCCESS != Cy_RRAM_TSReadByteArray(RRAMC0,
+                                                   (uint32_t)CONF_REG_RRAM_STORAGE_ADDR,
+                                                   (uint8_t*)stlRegs_rramBlockData,
+                                                   (uint32_t)CONF_REG_RRAM_STORAGE_SIZE_BYTES))
+    {
+        return ERROR_STATUS;
+    }
+    cfgRegPointer = stlRegs_rramBlockData;
+    #else
     cfgRegPointer = (uint32_t*)(CONF_REG_FIRST_ROW_ADDR);
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
 
     /* Compare the register values with the saved values */
     uint32_t i = 0u;
@@ -1021,10 +1294,28 @@ uint8_t SelfTests_StartUp_ConfigReg(void)
 
     /* Return the OK status if no error detected */
     return ret;
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
 
     #elif (STARTUP_CFG_REGS_MODE == CFG_REGS_CRC_MODE)
+    #if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+    return ERROR_STATUS;
+    #else
     uint32_t calculated_CRC;
 
+    #if defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
+    (void)memset(stlRegs_rramConfigRegData, 0x00, sizeof(stlRegs_rramConfigRegData));
+
+    /* Store the 32Bit registers */
+    for (uint32_t i = 0u; i < CONF_REG_STARTUP_REG_COUNT; i++)
+    {
+        stlRegs_rramConfigRegData[i] = CY_GET_REG32(stlRegs_regs32ToTest[i]);
+    }
+
+    /* Calculate CRC of Start Up registers */
+    calculated_CRC =
+        SelfTests_CRC32((uint32_t)stlRegs_rramConfigRegData,
+                        (uint32_t)CONF_REG_STARTUP_REG_SIZE_BYTES);
+    #else /* if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
     /* Fill the Flash row with "0" */
     (void)memset(flashRowData, 0x00, sizeof(flashRowData));
 
@@ -1038,11 +1329,15 @@ uint8_t SelfTests_StartUp_ConfigReg(void)
     calculated_CRC =
         SelfTests_CRC32((uint32_t)flashRowData,
                         (uint32_t)CONF_REG_STARTUP_REG_SIZE_BYTES);
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) */
 
     /* Compare the calculated CRC with the previously saved and return the status of matches */
     return SelfTests_Check_StartUp_Cfg_CRC(calculated_CRC);
+    #endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
     #endif /* (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE) */
 }
 
+
+#endif /* !defined(COMPONENT_PPCA_DEVICE) */
 
 /* [] END OF FILE */

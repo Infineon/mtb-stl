@@ -1,6 +1,7 @@
 ;-------------------------------------------------------------------------------
 ; FILENAME: SelfTest_CPU_Regs_ARM.s
-; Version 1.1
+;
+; Version: 1.1
 ;
 ;  DESCRIPTION:
 ;    Assembly routines for ARM compiler.
@@ -14,6 +15,7 @@
 ; Hardware Dependency:
 ;  CY8C40XX, CY8C42XX, CY8C42XXM, CY8C42XXL, CY8C40XXS, CY8C41XXS and
 ;  CY8C41XXS Plus Devices
+;  PSoC Edge Device
 ;-------------------------------------------------------------------------------
 ; (c) 2023-2026, Infineon Technologies AG, or an affiliate of Infineon
 ; Technologies AG. All rights reserved.

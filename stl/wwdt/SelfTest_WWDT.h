@@ -116,7 +116,7 @@ uint8_t SelfTest_Windowed_WDT(void);
 
 #endif /* if ((defined (CY_IP_MXS40SRSS) && (CY_IP_MXS40SRSS_VERSION >= 2)) || defined (CY_DOXYGEN)) */
 
-#if defined(CY_IP_MXS40SSRSS) || defined (CY_DOXYGEN)
+#if (defined(CY_IP_MXS40SSRSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined (CY_DOXYGEN)
 
 #include "cy_mcwdt.h"
 
@@ -146,6 +146,9 @@ uint8_t SelfTest_Windowed_WDT(void);
 * behavior, and its interrupt routing. Do not share the selected sub-counter
 * with application watchdog supervision during the test.
 *
+* \note
+* This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * \return
 *  \ref OK_STATUS (0) - Test passed <br>
 *  \ref ERROR_STATUS (1) - Test failed <br>
@@ -156,7 +159,7 @@ uint8_t SelfTest_Windowed_MCWDT(MCWDT_STRUCT_Type* base, cy_en_mcwdtctr_t counte
 
 /** \} group_wwdt_functions */
 
-#endif /* defined(CY_IP_MXS40SSRSS) */
+#endif /* (CY_IP_MXS40SSRSS && !COMPONENT_PPCA_DEVICE) || CY_DOXYGEN */
 
 /** \} group_wwdt */
 

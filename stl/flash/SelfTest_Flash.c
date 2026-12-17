@@ -43,6 +43,9 @@
 #include "SelfTest_CRC_calc.h"
 #endif
 
+/* The Flash self-test is not supported on PSOC Edge (RRAM, no internal Flash). */
+#if !defined(SELFTEST_PSE8X_FAMILY)
+
 /***************************************
 * Initial Parameter Constants
 ***************************************/
@@ -353,5 +356,7 @@ static void SelfTest_Fletcher64_CheckSum_Formula(uint32_t endAdress)
 
 
 #endif /* if (FLASH_TEST_MODE == FLASH_TEST_FLETCHER64) */
+
+#endif /* !defined(SELFTEST_PSE8X_FAMILY) */
 
 /* [] END OF FILE */

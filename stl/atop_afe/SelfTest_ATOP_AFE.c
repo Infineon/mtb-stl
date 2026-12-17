@@ -39,7 +39,7 @@
 #include "SelfTest_ATOP_AFE.h"
 #include "SelfTest_ErrorInjection.h"
 
-#if defined(CY_IP_MXS40PPSS)
+#if defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 /*******************************************************************************
 * Test parameters
@@ -51,8 +51,9 @@
  * a single differential conversion completes within microseconds. */
 #define ATOP_AFE_BUSY_POLL_TIMEOUT_US   (100000U)
 
-/* Settling time (microseconds) for the analog front end after the AREF analog
- * control is asserted, before a conversion is triggered. */
+/* Settling time (microseconds) for the AREF bandgap reference after AREF is
+ * enabled (in case the caller brought up AREF immediately before this call),
+ * before a conversion is triggered. */
 #define ATOP_AFE_AREF_SETTLE_US         (10000U)
 
 /* Time (microseconds) allowed for one conversion to complete after it is
@@ -229,9 +230,8 @@ static uint8_t SelfTest_AtopAfeConvert(ATOPSS_ADC_TYPE* adcBase, ATOPSS_AFE_TYPE
     Cy_PPCA_ADC_Init(adcBase, &stlAtopAfe_adcCfg);
     Cy_PPCA_ADC_Enable(adcBase);
 
-    /* Enabling the ADC returns the shared AREF analog control to its
-     * power-on-reset (disabled) state, so re-assert it and let the reference
-     * settle before converting. */
+    /* Make sure the AREF POR is released: the application may have left ANA_CTL
+     * at its reset value. The AREF bandgap then needs time to settle. */
     Cy_PPCA_AREF_SetAnalogCtrl(PPCA_ATOPSS_ADC_GRP0_AREF, CY_AREF_FORCE_POR_1);
     Cy_SysLib_DelayUs(ATOP_AFE_AREF_SETTLE_US);
 
@@ -410,6 +410,6 @@ uint8_t SelfTest_ATOP_AFE(const stl_atop_afe_config_t* config)
 }
 
 
-#endif /* defined(CY_IP_MXS40PPSS) */
+#endif /* defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE) */
 
 /* [] END OF FILE */

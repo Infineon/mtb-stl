@@ -34,16 +34,16 @@
 * thereof can reasonably be expected to result in personal injury.
 *******************************************************************************/
 
-#include "cy_pdl.h"
 #include "SelfTest_CPU_Instructions.h"
-
 
 /*******************************************************************************
  * Function Name: SelfTest_CPU_Instructions
  *******************************************************************************
  *
  * Summary:
- *  This function performs the checkerboard test for all CPU instructions.
+ *  This function dispatches to the toolchain-specific self-test, which checks
+ *  representative arithmetic, logical, shift, compare, and bit-manipulation
+ *  instructions, including condition flags.
  *
  * Parameters:
  *  None.
@@ -55,13 +55,16 @@
 uint8_t SelfTest_CPU_Instructions(void)
 {
     uint8_t ret;
+    uint32_t savedPrimask = __get_PRIMASK();
 
-    /* Enable global interrupts */
+    /* Disable global interrupts while testing CPU instructions. */
     __disable_irq();
 
     #if (defined(__ARMCC_VERSION) || defined(__CC_ARM))
     ret = SelfTest_CPU_Instructions_ARM();
-    #elif defined(__GNUC__) && !defined(__clang__)
+    #elif defined(__clang__)
+    ret = SelfTest_CPU_Instructions_LLVM();
+    #elif defined(__GNUC__)
     ret = SelfTest_CPU_Instructions_GCC();
     #elif defined(__ICCARM__)
     ret = SelfTest_CPU_Instructions_IAR();
@@ -69,8 +72,8 @@ uint8_t SelfTest_CPU_Instructions(void)
     ret = ERROR_STATUS;
     #endif
 
-    /* Enable global interrupts */
-    __enable_irq();
+    /* Restore the caller's interrupt-enable state. */
+    __set_PRIMASK(savedPrimask);
 
     return ret;
 }

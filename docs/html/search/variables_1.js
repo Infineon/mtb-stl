@@ -18,7 +18,13 @@ var searchData=
   ['chtrctl_15',['chTrCtl',['../group__group__adc__config__data__structures.html#a99de37dd6bbf7eddb2f495907139bc1a',1,'stl_adc_config_snapshot_t']]],
   ['chtrctlmask_16',['chTrCtlMask',['../group__group__adc__config__data__structures.html#ae31d1424b34e16893ae8ee045e15f57d',1,'stl_adc_config_mask_t']]],
   ['clkhf_17',['clkHf',['../group__group__clock__macros.html#a2085debc7dc6abf3d82735e183210da0',1,'stl_clock_csv_entry_t']]],
-  ['correctable_18',['correctable',['../group__group__ecc__data__structures.html#a0109e22db70ee7146edec7dc87766b98',1,'stl_ecc_flash_counters_t::correctable'],['../group__group__ecc__data__structures.html#a24333c14ec70551075e93cfd0ee6635c',1,'stl_ecc_ram_counters_t::correctable']]],
-  ['crc_19',['crc',['../group__group__adc__config__data__structures.html#a464058252e15799cd47d2a87b12dd2f7',1,'stl_adc_config_snapshot_t::crc'],['../group__group__adc__config__data__structures.html#ae1b5fa987b1f86efd10a0f4c495e629e',1,'stl_adc_mmio_config_snapshot_t::crc']]],
-  ['ctl_20',['ctl',['../group__group__adc__config__data__structures.html#a797c8c3b454482a50298a78160d4a730',1,'stl_adc_config_snapshot_t']]]
+  ['complpin_18',['complPin',['../group__group__pwm__gatekill__functions.html#aaa25e9a24c5d038adf82517b5dcbb3d7',1,'stl_pwm_gatekill_pins_t']]],
+  ['complport_19',['complPort',['../group__group__pwm__gatekill__functions.html#a5e90d84fbcbd4c5bcf7bf27d5610f249',1,'stl_pwm_gatekill_pins_t']]],
+  ['correctable_20',['correctable',['../group__group__ecc__data__structures.html#a0109e22db70ee7146edec7dc87766b98',1,'stl_ecc_flash_counters_t::correctable'],['../group__group__ecc__data__structures.html#a24333c14ec70551075e93cfd0ee6635c',1,'stl_ecc_ram_counters_t::correctable']]],
+  ['corrected1bit_21',['corrected1Bit',['../group__group__rram__ecc__data__structures.html#a351dd77617cc06d9f65b4b86e7a955e7',1,'stl_rram_ecc_state_t']]],
+  ['corrected2bit_22',['corrected2Bit',['../group__group__rram__ecc__data__structures.html#aa0fc451d6ccca092807b1b33dce54be7',1,'stl_rram_ecc_state_t']]],
+  ['corrected3bit_23',['corrected3Bit',['../group__group__rram__ecc__data__structures.html#a3f2d961fedb771b45d92c67bb58c492d',1,'stl_rram_ecc_state_t']]],
+  ['crc_24',['crc',['../group__group__adc__config__data__structures.html#a464058252e15799cd47d2a87b12dd2f7',1,'stl_adc_config_snapshot_t::crc'],['../group__group__adc__config__data__structures.html#ae1b5fa987b1f86efd10a0f4c495e629e',1,'stl_adc_mmio_config_snapshot_t::crc']]],
+  ['ctl_25',['ctl',['../group__group__adc__config__data__structures.html#a797c8c3b454482a50298a78160d4a730',1,'stl_adc_config_snapshot_t']]],
+  ['currentaddress_26',['currentAddress',['../group__group__rram__ecc__data__structures.html#a3def4fb22ce595f3fcdbd5d649555896',1,'stl_rram_ecc_state_t']]]
 ];

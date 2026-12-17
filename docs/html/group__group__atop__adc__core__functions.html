@@ -119,7 +119,9 @@ Functions</h2></td></tr>
 <p>The reference source, channel, expected code and tolerance are taken from <code class="param">config</code>. Use <a class="el" href="group__group__atop__adc__core__data__structures.html#ga07428ffdf49c5f1a40f0962792f03e5f">ATOP_ADC_CORE_CONFIG_GRP0_VREF</a> for the ready-made case.</p>
 <dl class="section note"><dt>Note</dt><dd>Only <a class="el" href="group__group__atop__adc__core__macros.html#ga928fc10a2ad161193916e8e2ba5b4e09">ATOP_ADC_CORE_GROUP_0</a> provides an on-chip reference (the 1.2 V VREF) reachable by the SAR through its AUX multiplexer, so it is the only group with a meaningful internal self-test. Any <code class="param">config</code> field not supported on the current silicon (other group, non-AUX channel, unknown reference source, out-of-range expected code, zero tolerance) is rejected with <code>ERROR_BAD_PARAM</code> before any HW access.</dd>
 <dd>
-The application is responsible for any system-level allocation of the ATOP ADC group to a CPU. The self-test enables the ADC and AFE through the standard PDL APIs and restores their previous enable state on return.</dd></dl>
+The application is responsible for any system-level allocation of the ATOP ADC group to a CPU. The self-test enables the ADC and AFE through the standard PDL APIs and restores their previous enable state on return.</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">config</td><td>Pointer to the test configuration <a class="el" href="group__group__atop__adc__core__data__structures.html#structstl__atop__adc__core__config__t">stl_atop_adc_core_config_t</a>.</td></tr>

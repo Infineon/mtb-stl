@@ -122,7 +122,9 @@ Functions</h2></td></tr>
 
 <p>This function performs the test of the PC register. </p>
 <p>The function calls SelfTest_PC5555() and SelfTest_PCAAAA(), which are placed at addresses in Flash that match the 0x5555... and 0xAAAA... pattern most closely. These functions must return unique values to SelfTestA, SelfTestB, and SelfTestC variables if PC is working correctly.</p>
-<dl class="section note"><dt>Note</dt><dd>The linker script must place the helper functions used by this test at the required device-specific Flash addresses. Do not use this API before the application linker script reserves those sections; otherwise the test can fail because of integration layout, not because of a PC register fault.</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The linker script must place the helper functions used by this test at the required device-specific Flash addresses. Do not use this API before the application linker script reserves those sections; otherwise the test can fail because of integration layout, not because of a PC register fault.</dd>
+<dd>
+This test runs only in blocking mode.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>
@@ -145,6 +147,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>This function performs the checkerboard test for all CPU registers except the PC register. </p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>
@@ -167,7 +170,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Checks one register per call (SP, R8-R12, LR, R0-R7), using both checkerboard patterns. </p>
-<p>It then checks PRIMASK and CONTROL.SPSEL; with DSP, APSR is last. Initialize *lastTestedStep to 0xFFu before the first call. Each phase stores its step (0-17 with DSP, 0-16 otherwise) on PASS or FAIL. After a FAIL, stop testing and enter a safe state; another call would advance to the next step. NULL pointers and invalid step values return FAIL without changing the state. The PRIMASK test briefly enables maskable interrupts. Supported by GCC_ARM, ARM and IAR. Each phase's unique success signature is checked before reporting PASS. For targets whose linker copies .cy_ramfunc to RAM, define STL_CPU_FAST_RUN_FROM_RAM in the assembler build to run this test from RAM. For a target whose linker copies .cy_itcm to ITCM, define STL_CPU_FAST_RUN_FROM_ITCM instead. These options are mutually exclusive.</p>
+<p>It then checks PRIMASK and CONTROL.SPSEL; with DSP, APSR is last. Initialize *lastTestedStep to 0xFFu before the first call. Each phase stores its step (0-17 with DSP, 0-16 otherwise) on PASS or FAIL. After a FAIL, stop testing and enter a safe state; another call would advance to the next step. NULL pointers and invalid step values return FAIL without changing the state. The PRIMASK test briefly enables maskable interrupts. Each phase's unique success signature is checked before reporting PASS. For targets whose linker copies .cy_ramfunc to RAM, define STL_CPU_FAST_RUN_FROM_RAM in the assembler build to run this test from RAM. For a target whose linker copies .cy_itcm to ITCM, define STL_CPU_FAST_RUN_FROM_ITCM instead. These options are mutually exclusive.</p>
 <dl class="section note"><dt>Note</dt><dd>Call this function only from privileged Thread mode. In unprivileged Thread mode, the PRIMASK step fails; in Handler mode, the CONTROL step fails. Both return <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a>, the same value as a detected register fault.</dd>
 <dd>
 The CONTROL step sets CONTROL.SPSEL = 1 for a short time, so the process stack pointer (PSP) becomes the active stack pointer. Before the first call, set PSP (for example, with __set_PSP()) to the top of a writable, 8-byte aligned RAM area that the application doesn't use for other data. If PSP is 0, the CONTROL step returns <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a>. A non-zero PSP isn't checked further. The test itself doesn't write to this area, but an NMI or HardFault in this window stacks its exception frame below PSP: 32 bytes, or 104 bytes with an active FP context. On Armv8-M Mainline cores, PSPLIM must also allow this frame. The test doesn't change PSP or PSPLIM.</dd></dl>
@@ -200,6 +203,7 @@ The CONTROL step sets CONTROL.SPSEL = 1 for a short time, so the process stack p
 
 <p>This function tests the program flow. </p>
 <p>For every critical execution code block, this function adds to or subtracts from complementary counters before the block execution and immediately after execution. This procedure allows verification of whether the code block is correctly called from the main program flow and to check if the block is correctly executed. Provided there are the same numbers of exit and entry points, the counter pair will always be complementary after each tested block.</p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>

@@ -2,8 +2,8 @@
 * File Name: SelfTest_CRC_calc.h
 *
 * Description:
-*  This file provides function prototypes, constants, and parameter values
-*  used for the CRC16 implementation according to CCITT standards.
+*  This file provides function prototypes and constants of the CRC-16, CRC-32
+*  and Fletcher-64 checksum functions.
 *
 *******************************************************************************
 * (c) 2023-2026, Infineon Technologies AG, or an affiliate of Infineon
@@ -38,12 +38,45 @@
  * \defgroup group_crc CRC (CRC STL module)
  * \{
  *
- * The CRC test implements the CRC16 implementation according to CCITT standards.
+ * The CRC module provides the CRC-16, CRC-32 and Fletcher-64 checksum functions.
  *
  * \section group_crc_more_information More Information
  *
  * These functions are used by the various modules for calculating the CRC.
+ * The application can also call them directly, for example, to check the
+ * integrity of a memory range against a reference value calculated at
+ * development time.
  *
+ * \section group_crc_crc32 CRC-32 algorithm
+ *
+ * \ref SelfTests_CRC32, \ref SelfTests_CRC32_ACC and \ref SelfTests_CRC32_Byte
+ * implement a table-driven 32-bit CRC with the following parameters:
+ *
+ * <table class="doxtable">
+ *   <tr><th>Parameter</th><th>Value</th></tr>
+ *   <tr><td>Width</td><td>32</td></tr>
+ *   <tr><td>Polynomial (as used in the MSB-first table)</td><td>0xEDB88320</td></tr>
+ *   <tr><td>Initial value</td><td>0xFFFFFFFF (\ref CRC32_INIT_VALUE)</td></tr>
+ *   <tr><td>Input reflected</td><td>No (MSB-first)</td></tr>
+ *   <tr><td>Output reflected</td><td>No</td></tr>
+ *   <tr><td>Final XOR</td><td>0x00000000</td></tr>
+ *   <tr><td>Check value (CRC of ASCII "123456789")</td><td>0x8B120840</td></tr>
+ * </table>
+ *
+ * This algorithm is not one of the standard CRC-32 presets (for example,
+ * CRC-32/ISO-HDLC or CRC-32/MPEG-2). Calculate the reference value with the
+ * parameters above and verify the tool with the check value. For any non-empty
+ * input, the 5 least significant bits of the result are always 0. All single-bit
+ * errors in the checked range are detected.
+ *
+ * Bit-level equivalent for one byte \c b :
+ * \code
+ * crc ^= (uint32_t)b << 24;
+ * for (uint32_t bit = 0UL; bit < 8UL; bit++)
+ * {
+ *     crc = ((crc & 0x80000000UL) != 0UL) ? ((crc << 1) ^ 0xEDB88320UL) : (crc << 1);
+ * }
+ * \endcode
  *
  * \defgroup group_crc_macros Macros
  * \defgroup group_crc_functions Functions
@@ -66,6 +99,15 @@
 
 /** Initial value for CRC-16 */
 #define CRC16_CCITT_INIT_VALUE    (0x0000U)
+
+/** Initial value for Fletcher-64 checksum */
+#define FLETCHER64_INIT_VALUE    ((uint64_t)0xFFFFFFFFFFFFFFFFULL)
+
+/** Maximum number of 32-bit sums before reduction in the Fletcher-64 block algorithm */
+#define FLETCHER_64_MAX_BLOCK      (359u)
+
+/** Byte size of the largest Fletcher-64 block processed in one reduction pass */
+#define FLETCHER_64_MAX_BLOCK_BYTES    (FLETCHER_64_MAX_BLOCK * 4u)
 /** \} group_crc_macros */
 
 /**
@@ -151,6 +193,10 @@ uint16_t SelfTests_CRC16_CCITT_Byte(uint16_t crc, uint8_t val);
 * \return
 * The calculated CRC value.
 *
+* \note
+* The CRC parameters are described in \ref group_crc_crc32. The function does
+* not check the address range: the range must be readable by the calling core.
+*
 *
 *******************************************************************************/
 uint32_t SelfTests_CRC32(uint32_t BaseAdress, uint32_t len);
@@ -174,6 +220,13 @@ uint32_t SelfTests_CRC32(uint32_t BaseAdress, uint32_t len);
 * \return
 * The calculated CRC value.
 *
+* \note
+* The CRC parameters are described in \ref group_crc_crc32. To process a range in
+* chunks, pass \ref CRC32_INIT_VALUE as \c crc for the first chunk and the
+* returned value for each next chunk. The result is the same as one call of
+* \ref SelfTests_CRC32 for the whole range. The function does not check the
+* address range: the range must be readable by the calling core.
+*
 *
 *******************************************************************************/
 uint32_t SelfTests_CRC32_ACC(uint32_t crc, uint32_t BaseAdress, uint32_t len);
@@ -193,9 +246,61 @@ uint32_t SelfTests_CRC32_ACC(uint32_t crc, uint32_t BaseAdress, uint32_t len);
 * \return
 * The calculated CRC value.
 *
+* \note
+* The CRC parameters are described in \ref group_crc_crc32.
+*
 *
 *******************************************************************************/
 uint32_t SelfTests_CRC32_Byte(uint32_t crc, uint8_t val);
+
+/*******************************************************************************
+* Function Name: SelfTests_Fletcher64
+****************************************************************************//**
+*
+* This function calculates the Fletcher-64 checksum for a memory buffer.
+* The algorithm maintains two running checksum values: A accumulates the data
+* and B accumulates the running A total, which makes the result sensitive to
+* byte order and certain common data corruptions.
+*
+* The implementation follows the optimized block approach used by the Flash
+* self-test: it accumulates up to FLETCHER_64_MAX_BLOCK words per block, performs
+* a reduction to 32 bits, and then combines the final A and B sums into a 64-bit
+* checksum.
+*
+* \param buffer
+* Pointer to the data for which the checksum is calculated.
+*
+* \param len
+* Length of the data buffer in bytes. Should always be a multiple of four.
+*
+* \return
+* The calculated Fletcher-64 checksum value.
+*
+*******************************************************************************/
+uint64_t SelfTests_Fletcher64(uint8_t const* buffer, uint32_t len);
+
+/*******************************************************************************
+* Function Name: SelfTests_Fletcher64_ACC
+****************************************************************************//**
+*
+* This function calculates the Fletcher-64 checksum of a memory buffer with a
+* provided initial checksum value. This is useful when a checksum must be
+* continued across multiple blocks or when a known seed must be used.
+*
+* \param init_checksum
+* Initial 64-bit checksum value to use as the starting point for A and B.
+*
+* \param buffer
+* Pointer to the data for which the checksum is calculated.
+*
+* \param len
+* Length of the data buffer in bytes. Should always be a multiple of four.
+*
+* \return
+* The calculated Fletcher-64 checksum value.
+*
+*******************************************************************************/
+uint64_t SelfTests_Fletcher64_ACC(uint64_t init_checksum, uint8_t const* buffer, uint32_t len);
 
 
 /** \} group_crc_functions */

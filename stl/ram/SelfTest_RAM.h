@@ -116,6 +116,9 @@ typedef enum
 *  situation must be tested at the startup.  Because of RAM destructible behavior, it is advisable
 *  to disable the interrupts before starting the test.
 *
+* \note
+* This test runs only in blocking mode.
+*
 * \param type
 * The type of RAM test to run.
 * \param startAddr
@@ -159,6 +162,9 @@ uint8_t SelfTest_SRAM(stl_sram_test_mode_t type, uint8_t* startAddr, uint32_t si
 *  location. Because of the RAM destructible behavior, it is advisable to disable
 *  the interrupts before starting the test.
 *
+* \note
+* This test runs only in blocking mode.
+*
 * \param stackBase
 * The pointer to the Stack Base.
 * \param stackSize
@@ -190,8 +196,7 @@ uint8_t SelfTest_SRAM_Stack(uint8_t* stackBase, uint32_t stackSize, uint8_t* alt
 /***************************************
 * Internal Function Prototypes (assembly implementations)
 ***************************************/
-/* Assembly implementations available for ARM Compiler, IAR, and GCC_ARM */
-#if defined(__ARMCC_VERSION) || defined(__ICCARM__) || (defined(__GNUC__) && !defined(__clang__))
+/* Assembly implementations, one per toolchain */
 uint8_t SelfTest_SRAM_March_Full_Asm(uint32_t startAddress,
                                      uint32_t endAddress,
                                      uint32_t blockSize,
@@ -203,7 +208,6 @@ uint8_t SelfTest_SRAM_March_Runtime_Asm(uint32_t startAddress,
                                         uint32_t blockSize,
                                         uint32_t backupAddress,
                                         stl_sram_march_mode_t mode);
-#endif /* End toolchain selection */
 /** \endcond */
 
 /*******************************************************************************
@@ -216,6 +220,10 @@ uint8_t SelfTest_SRAM_March_Runtime_Asm(uint32_t startAddress,
 *
 *  This function is suitable for testing both variable RAM and stack regions
 *  because it does not use the stack during the March test execution.
+*
+* \note
+* This test runs only in blocking mode.
+
 *
 * \param startAddress
 *  Start of RAM region to test (must be 4-byte aligned).
@@ -245,7 +253,6 @@ uint8_t SelfTest_SRAM_March_Runtime_Asm(uint32_t startAddress,
 *       are valid before calling this function.
 * \note On devices with D-cache (XMC7000 series), disable the data cache
 *       before calling this function.
-* \note This function is compiler-specific. Supported compilers: GCC_ARM, ARM, and IAR.
 *
 *******************************************************************************/
 uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress,
@@ -267,6 +274,9 @@ uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress,
 *
 *  This function is suitable for testing both variable RAM and stack regions
 *  because it does not use the stack during the March test execution.
+*
+* \note
+* This test runs only in blocking mode.
 *
 * \param startAddress
 *  Start of RAM region to test (must be 4-byte aligned).
@@ -301,7 +311,6 @@ uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress,
 *       are valid before calling this function.
 * \note On devices with D-cache (XMC7000 series), disable the data cache
 *       before calling this function.
-* \note This function is compiler-specific. Supported compilers: GCC_ARM, ARM, and IAR.
 *
 *******************************************************************************/
 uint8_t SelfTest_SRAM_March_Runtime(uint32_t startAddress,

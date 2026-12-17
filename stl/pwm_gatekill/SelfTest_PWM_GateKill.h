@@ -38,21 +38,19 @@
  * \defgroup group_pwm_gatekill PWM GateKill (PWM GateKill STL module)
  * \{
  *
- * The Gate Kill function is used in motor controllers and multi-level power
- * converters. When the Kill input signal is asserted, the Gate Kill shuts down
- * the PWM output drivers in less than 50 nanoseconds.
+ * The Gate Kill function suppresses PWM outputs in motor controllers and
+ * power converters. These tests observe the counter, internal TCPWM outputs and
+ * configured digital pad inputs; they do not measure hardware Kill latency.
  *
  * \section group_pwm_gatekill_more_information More Information
  *
- * The test procedure:
+ * SelfTest_PWM_GateKill() compares two counter values separated by 10 ms.
+ * The application applies Kill before calling it. Equal values produce
+ * OK_STATUS, but do not establish the cause of an unchanged counter.
  *
- *      1) Before calling this function, the Kill signal must already be
- *      asserted on the TCPWM instance under test.
- *      2) The TCPWM counter value is read twice with a 10 ms delay between
- *      reads.
- *      3) If both counter values are equal, the counter has stopped,
- *      confirming that the Gate Kill signal was correctly applied at the
- *      pin-function level.
+ * SelfTest_PWM_GateKill_Outputs() on devices with TCPWM v2 or later checks the expected
+ * internal output levels, connected pad levels and stopped status after application-controlled Kill.
+ * It requires the documented STOP_ON_KILL PWM profile.
  *
  * \defgroup group_pwm_gatekill_functions Functions
  */
@@ -76,12 +74,11 @@
 * Function Name: SelfTest_PWM_GateKill
 ****************************************************************************//**
 *
-* The TCPWM base and CntNum is passed to check whether the counter is stopped or
-* not. If the counter is not incrementing/decrementing, the PWM output is inactive.
+* Compares two counter values with a 10 ms delay to check for an unchanged
+* counter. The application must apply Kill before calling this function.
 *
 * \note This test only verifies that the TCPWM counter stopped between the two
 * reads. It does not directly evaluate the actual pin or output state.
-* Functional verification of the pin state is tracked separately.
 *
 *
 * \param base
@@ -96,6 +93,74 @@
 *
 *******************************************************************************/
 uint8_t SelfTest_PWM_GateKill(TCPWM_Type* base, uint32_t cntNum);
+
+#if (defined(CY_IP_MXTCPWM) && (CY_IP_MXTCPWM_VERSION >= 2U)) || defined(CY_DOXYGEN)
+/** Expected HIGH level on the main PWM output; omit this bit for LOW. */
+#define MTB_STL_PWM_LINE_OUT_HIGH       (1UL)
+/** Expected HIGH level on the complementary PWM output; omit this bit for LOW. */
+#define MTB_STL_PWM_LINE_COMPL_OUT_HIGH (2UL)
+
+/** Physical PWM output pins used for digital pad readback. */
+typedef struct
+{
+    /** Main PWM output port, or NULL to skip its pad readback. */
+    GPIO_PRT_Type* linePort;
+    /** Main output pin number; ignored when linePort is NULL. */
+    uint32_t linePin;
+    /** Complementary PWM output port, or NULL to skip its pad readback. */
+    GPIO_PRT_Type* complPort;
+    /** Complementary output pin number; ignored when complPort is NULL. */
+    uint32_t complPin;
+} stl_pwm_gatekill_pins_t;
+
+/*******************************************************************************
+* Function Name: SelfTest_PWM_GateKill_Outputs
+****************************************************************************//**
+*
+* Checks stopped-counter stability, both internal PWM outputs and the specified
+* digital pads after application-controlled Kill. Temporarily enables each pad's
+* input buffer and restores its GPIO mode on every return. Output drive, HSIOM
+* routing and PWM configuration are preserved. Kill and recovery remain application-controlled.
+*
+* Requires STOP_ON_KILL with immediateKill, a continuously active count clock
+* of at least 100 kHz, and correctly routed pads when provided. Establish activity before
+* Kill; confirm pad transitions when routing coverage is required. Exclusively
+* own the tested resources and prevent concurrent GPIO port configuration updates.
+*
+* Allows 100 us of requested stop-polling delays, 10 us for settling, then checks
+* 21 samples at 1 us delay steps. Outputs and pads must settle within that window.
+* Requested delays total 30 to 130 us; register and interrupt overhead add to this.
+* Only short GPIO configuration updates use local critical sections.
+*
+* \note Digital readback does not measure analog voltage or drive strength and
+* can miss changes between samples. Software Kill does not test an external fault route.
+* With no pins provided, only the counter and internal outputs are checked.
+* Where CY_TCPWM_PWM_STATUS_KILL is available, Kill suppression must remain active.
+*
+* \param base
+* Valid TCPWM instance address. Must not be NULL.
+* \param cntNum
+* Valid counter number, including its group offset.
+* \param expectedLevels
+* Expected levels (0 to 3) from the intended Kill configuration: bit 0 is main,
+* bit 1 is complementary. Combine \ref MTB_STL_PWM_LINE_OUT_HIGH and
+* \ref MTB_STL_PWM_LINE_COMPL_OUT_HIGH; zero means LOW/LOW.
+* \param pins
+* Optional GPIO descriptor. A NULL port skips that pad and ignores its pin number.
+* NULL pins or both ports NULL selects internal-only verification without GPIO
+* access. Both internal outputs are always checked.
+*
+* \return
+* \ref OK_STATUS (0) - Test passed. <br>
+* \ref ERROR_BAD_PARAM (9) - Invalid base, expected levels or a provided pin number. <br>
+* \ref MTB_STL_ERROR_TIMEOUT (10) - Counter did not stop within the polling window. <br>
+* \ref ERROR_STATUS (1) - Counter restarted/changed, an output/pad mismatched,
+* or supported Kill status was inactive.
+*
+*******************************************************************************/
+uint8_t SelfTest_PWM_GateKill_Outputs(TCPWM_Type* base, uint32_t cntNum,
+                                      uint32_t expectedLevels, const stl_pwm_gatekill_pins_t* pins);
+#endif /* (defined(CY_IP_MXTCPWM) && (CY_IP_MXTCPWM_VERSION >= 2U)) || defined(CY_DOXYGEN) */
 
 /** \} group_pwm_gatekill_functions */
 

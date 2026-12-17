@@ -100,7 +100,7 @@ Features</h1>
 <ul>
 <li>IEC 60730 Class B and IEC 61508 SIL 2 compliant self-test routines</li>
 <li>CPU register and execution tests</li>
-<li>SRAM and Flash memory tests</li>
+<li>SRAM, Flash, and RRAM memory tests</li>
 <li>Clock frequency monitoring</li>
 <li>Interrupt functionality verification</li>
 <li>Scalable architecture for different MCU families</li>
@@ -125,12 +125,12 @@ How to use</h1>
 <p>Invoke the relevant self-test functions at startup or periodically in your application. The functions return <span class="tt">OK_STATUS</span> on success or an error code on failure.</p>
 <p>Detailed integration examples are split into dedicated guides:</p>
 <ul>
-<li><a class="el" href="stl_usage_getting_started.html">Core self-tests</a> - Demonstrates CPU, startup configuration register, FPU register, watchdog, and Digital I/O modules.</li>
-<li><a class="el" href="stl_usage_memory_tests.html">Memory and storage integrity self-tests</a> - Demonstrates SRAM, stack, Flash integrity, and ECC modules.</li>
-<li><a class="el" href="stl_usage_clock_and_timing.html">Clock, interrupt, timer, and PWM self-tests</a> - Demonstrates interrupt, clock, timer/counter, PWM, and PWM GateKill modules.</li>
+<li><a class="el" href="stl_usage_getting_started.html">Core self-tests</a> - Demonstrates CPU (including MVE registers), startup configuration register, FPU register, watchdog, and Digital I/O modules.</li>
+<li><a class="el" href="stl_usage_memory_tests.html">Memory and storage integrity self-tests</a> - Demonstrates SRAM, stack, Flash and RRAM integrity, external memory CRC, ECC, MPU, SMPU, and PPU modules.</li>
+<li><a class="el" href="stl_usage_clock_and_timing.html">Clock, interrupt, timer, and PWM self-tests</a> - Demonstrates interrupt, clock, clock supervisor, timer/counter, PWM, and PWM GateKill modules.</li>
 <li><a class="el" href="stl_usage_serial_and_fieldbus.html">Communication interface self-tests</a> - Demonstrates I2C, SPI, UART, and CAN FD modules.</li>
-<li><a class="el" href="stl_usage_analog_and_mixed_signal.html">Analog and mixed-signal self-tests</a> - Demonstrates ADC, DAC, OPAMP, LPCOMP, HWFILT3P3Z, and ATOP modules.</li>
-<li><a class="el" href="stl_usage_advanced_control_and_accelerator.html">Advanced hardware block self-tests</a> - Demonstrates CLB, EPU, IPC, PPCA IPC, DMA DW, MOTIF, and CORDIC modules.</li>
+<li><a class="el" href="stl_usage_analog_and_mixed_signal.html">Analog and mixed-signal self-tests</a> - Demonstrates ADC, DAC, OPAMP, LPCOMP, PTCOMP, HWFILT3P3Z, and ATOP modules.</li>
+<li><a class="el" href="stl_usage_advanced_control_and_accelerator.html">Advanced hardware block self-tests</a> - Demonstrates CLB, EPU, IPC, PPCA IPC, DMA DW, HPDMA, MOTIF, and CORDIC modules.</li>
 </ul>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
 Industry Standards and Compliance</h1>

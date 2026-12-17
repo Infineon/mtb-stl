@@ -198,8 +198,11 @@
 /** Run Test C: DICO phase-switching autonomy (timer-driven PS interrupt). */
 #define SELFTEST_CLB_DICO_PATH      (0x04U)
 
-/** Run Test D: DICO IL data path via ADC test-mode injection + AFLT[0] + DICO IL_ACCU. */
+#if !defined(COMPONENT_PPCA_DEVICE)
+/** Run Test D: DICO IL data path via ADC test-mode injection + AFLT[0] + DICO IL_ACCU.
+ *  Not available on PPCA CPU cores (the ADC must be initialized on the Main core). */
 #define SELFTEST_CLB_DICO_IL        (0x08U)
+#endif /* !defined(COMPONENT_PPCA_DEVICE) */
 
 /** Run Test E: DICO limit/threshold detection (INCORR_SETTING + MAX_ON_REACHED). */
 #define SELFTEST_CLB_DICO_LIMIT     (0x10U)
@@ -207,8 +210,12 @@
 /** Run Test F: MACO sequencer functional test (start, sector transition, kill path). */
 #define SELFTEST_CLB_MACO_SEQ       (0x20U)
 
-/** Run all six sub-tests (A + B + C + D + E + F). */
+/** Run all sub-tests (A + B + C + D + E + F; A + B + C + E + F on PPCA CPU cores). */
+#if defined(COMPONENT_PPCA_DEVICE)
+#define SELFTEST_CLB_ALL            (0x37U)
+#else
 #define SELFTEST_CLB_ALL            (0x3FU)
+#endif /* defined(COMPONENT_PPCA_DEVICE) */
 
 /** \} group_clb_test_mask */
 
@@ -234,6 +241,7 @@
 * combination and in any order.
 *
 * \note This function is only available on PSC3x8 device series.
+* On PPCA CPU cores, Test D (\ref SELFTEST_CLB_DICO_IL) is not available.
 *
 * \param testMask
 * Bitmask selecting which sub-tests to execute. Any combination of

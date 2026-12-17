@@ -106,22 +106,22 @@ static void UART_MessageRxSlaveInt(uint32_t IntMask);
 
 
 /* Protocol slave control status structure */
-static volatile struct
+static struct
 {
     CySCB_Type* scb_base;
     uint8_t address;
     uint8_t message[MAX_MESSAGE_SIZE];
     uint8_t rxcnt;
-    uint8_t rlen;
+    volatile uint8_t rlen;
     uint16_t rcrc;
     uint8_t rescflg;
-    uint8_t rstatus;
-    uint8_t* txptr;
-    uint8_t txcnt;
-    uint16_t tcrc;
-    uint8_t tescflg;
-    uint8_t tstatus;
-    uint8_t gstatus;
+    volatile uint8_t rstatus;
+    uint8_t* volatile txptr;
+    volatile uint8_t txcnt;
+    volatile uint16_t tcrc;
+    volatile uint8_t tescflg;
+    volatile uint8_t tstatus;
+    volatile uint8_t gstatus;
 } UART_Slave_Struct;
 
 
@@ -167,14 +167,16 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
             if (UART_Slave_Struct.tescflg != 0u)
             {
                 /* Send the changed address */
+                const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
+                const uint8_t uart_slave_struct_address = UART_Slave_Struct.address;
                 UART_Slave_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                      (uint32_t)UART_Slave_Struct.address + 1u);
+                                      (uint32_t)uart_slave_struct_address + 1u);
 
                 UART_Slave_Struct.tstatus = UMS_SEND_DL;
                 UART_Slave_Struct.tcrc =
-                    SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                               UART_Slave_Struct.address + 1u);
+                    SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                               uart_slave_struct_address + 1u);
             }
             else
             {
@@ -190,14 +192,15 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
                     /* Send the address */
                     (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                          (uint32_t)UART_Slave_Struct.address);
+                                          (uint32_t)uart_slave_struct_address);
 
                     UART_Slave_Struct.tstatus = UMS_SEND_DL;
                     UART_Slave_Struct.tcrc =
-                        SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                                   UART_Slave_Struct.address);
+                        SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                                   uart_slave_struct_address);
                 }
             }
             break;
@@ -208,14 +211,16 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
             if (UART_Slave_Struct.tescflg != 0u)
             {
                 /* Send the changed length */
+                const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
+                const uint8_t uart_slave_struct_txcnt = UART_Slave_Struct.txcnt;
                 UART_Slave_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                      (uint32_t)UART_Slave_Struct.txcnt + 1u);
+                                      (uint32_t)uart_slave_struct_txcnt + 1u);
 
                 UART_Slave_Struct.tstatus = UMS_SEND_DATA;
                 UART_Slave_Struct.tcrc =
-                    SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                               UART_Slave_Struct.txcnt + 1u);
+                    SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                               uart_slave_struct_txcnt + 1u);
             }
             else
             {
@@ -230,13 +235,14 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
                     /* Send the length */
                     (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                          (uint32_t)UART_Slave_Struct.txcnt);
+                                          (uint32_t)uart_slave_struct_txcnt);
 
                     UART_Slave_Struct.tstatus = UMS_SEND_DATA;
-                    UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                                                        UART_Slave_Struct.txcnt);
+                    UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                                                        uart_slave_struct_txcnt);
                 }
             }
             break;
@@ -247,11 +253,13 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
             if (UART_Slave_Struct.tescflg != 0u)
             {
                 /* Send the changed data */
+                const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
+                const uint8_t uart_slave_struct_txptr = *UART_Slave_Struct.txptr;
                 UART_Slave_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                      (uint32_t)(*UART_Slave_Struct.txptr) + 1u);
-                UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                                                    *UART_Slave_Struct.txptr + 1u);
+                                      (uint32_t)uart_slave_struct_txptr + 1u);
+                UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                                                    uart_slave_struct_txptr + 1u);
 
                 UART_Slave_Struct.txptr++;
                 UART_Slave_Struct.txcnt--;
@@ -269,11 +277,12 @@ static void UART_MessageTxSlaveInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_slave_struct_tcrc = UART_Slave_Struct.tcrc;
                     /* Send data */
                     (void)Cy_SCB_UART_Put(UART_Slave_Struct.scb_base,
-                                          (uint32_t)(*UART_Slave_Struct.txptr));
-                    UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(UART_Slave_Struct.tcrc,
-                                                                        *UART_Slave_Struct.txptr);
+                                          (uint32_t)uart_slave_struct_txptr);
+                    UART_Slave_Struct.tcrc = SelfTests_CRC16_CCITT_Byte(uart_slave_struct_tcrc,
+                                                                        uart_slave_struct_txptr);
 
                     UART_Slave_Struct.txptr++;
                     UART_Slave_Struct.txcnt--;

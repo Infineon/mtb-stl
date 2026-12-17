@@ -233,6 +233,11 @@ void SelfTest_IO_SetPinMask(const uint8_t* pinMaskArr);
 #define IO_PORTS                        (24u)
 #endif
 
+#if defined(CY_DEVICE_PSE84)
+/* The number of IO ports: PORT0 - PORT21 */
+#define IO_PORTS                        (22u)
+#endif
+
 /** \endcond */
 
 /** \addtogroup group_gpio_macros
@@ -268,6 +273,9 @@ void SelfTest_IO_SetPinMask(const uint8_t* pinMaskArr);
     #define DELAY_DRIVE_MODE_SETUP          (500u)
 
 #elif (defined(CY_DEVICE_SERIES_XMC5100) || defined(CY_DEVICE_SERIES_XMC5200) || defined(CY_DEVICE_SERIES_XMC5300))
+    #define DELAY_DRIVE_MODE_SETUP          (500u)
+
+#elif defined(CY_DEVICE_PSE84)
     #define DELAY_DRIVE_MODE_SETUP          (500u)
 
 #elif defined(CY_DEVICE_SERIES_PSC3M6) || defined(CY_DEVICE_SERIES_PSC3P6)

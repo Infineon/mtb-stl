@@ -91,6 +91,55 @@ void SelfTest_Clock_ISR_TIMER(void)
 }
 
 
+#if defined(CY_IP_MXS40SRSS) || defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS)
+static uint32_t stlClock_GetPrescaler(TCPWM_Type* base, uint32_t cntNum)
+{
+    uint32_t rawField;
+    #if (CY_IP_MXTCPWM_VERSION == 1U)
+    rawField = _FLD2VAL(TCPWM_CNT_CTRL_GENERIC, TCPWM_CNT_CTRL(base, cntNum));
+    #else
+    uint32_t grp = TCPWM_GRP_CNT_GET_GRP(cntNum);
+    #if defined(CY_IP_MXS40TCPWM)
+    rawField = _FLD2VAL(TCPWM_GRP_CNT_PS_PS_DIV, TCPWM_GRP_CNT_PS(base, grp, cntNum));
+    #else
+    rawField = _FLD2VAL(TCPWM_GRP_CNT_V2_DT_DT_LINE_OUT_L, TCPWM_GRP_CNT_DT(base, grp, cntNum));
+    #endif
+    #endif
+    return (uint32_t)1uL << rawField; /* The field encodes divide-by-2^rawField */
+}
+
+
+#endif /*defined(CY_IP_MXS40SRSS) || defined(SELFTEST_PSE8X_FAMILY) || \
+          defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS)*/
+
+
+#if defined(CY_IP_MXS22SRSS)
+/*****************************************************************************
+* Function Name: SelfTests_Clock
+******************************************************************************
+*
+* Summary:
+*  Performs Clock test and verifies the measured clock frequency to be in the accuracy range
+*
+* Parameters:
+*  TCPWM_Type * base - The pointer to a TCPWM instance.
+*  cntNum - The Counter instance number in the selected TCPWM.
+*  sourceClock - The clock source to be tested.
+*
+* Return:
+*  1 - Test failed
+*  2 - Still testing
+*  3 - Test completed
+*  4 - Incorrect Usage
+*
+* Theory:
+*  For measuring the tested clock, the 16-bit WDT timer is used. It counts the number
+*  of LFCLK (32 kHz) clock edges per 1ed000 uS period using a HW TCPWM.
+*  After simple calculations, it is us to verify the clock accuracy.
+*
+*****************************************************************************/
+uint8_t SelfTest_Clock(TCPWM_Type* base, uint32_t cntNum, uint32_t sourceClock)
+#else
 /*****************************************************************************
 * Function Name: SelfTests_Clock
 ******************************************************************************
@@ -115,21 +164,27 @@ void SelfTest_Clock_ISR_TIMER(void)
 *
 *****************************************************************************/
 uint8_t SelfTest_Clock(TCPWM_Type* base, uint32_t cntNum)
+#endif
 {
     stlClock_base1 = base;
     stlClock_cntNum1 = cntNum;
-    static volatile uint32_t counter_0 = 0uL;
-    volatile uint32_t counter_1;
+    static uint32_t counter_0 = 0uL;
+    uint32_t counter_1;
     uint8_t ret;
     static uint8_t test_in_progress = 0;
     #if defined (CY_IP_MXS40SRSS)
     uint32_t CLOCK_TEST_TIME_TIMER_PERIOD =
-        ((Cy_SysClk_ClkPeriGetFrequency() / 1000000U) * (CLOCK_TEST_TIME));
-    #endif
-    #if (defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS))
+        ((uint32_t)(((uint64_t)Cy_SysClk_ClkPeriGetFrequency() / 1000000U) * (CLOCK_TEST_TIME)) /
+         stlClock_GetPrescaler(base, cntNum));
+    #elif defined(SELFTEST_PSE8X_FAMILY)
     uint32_t CLOCK_TEST_TIME_TIMER_PERIOD =
-        ((uint32_t)(((uint64_t)Cy_SysClk_ClkHfGetFrequency(STL_CLOCK_SOURCE_HFCLOCK) / 1000000U) * CLOCK_TEST_TIME));
-    #endif
+        ((uint32_t)((((uint64_t)Cy_SysClk_ClkHfGetFrequency(sourceClock) / 1000000U) * CLOCK_TEST_TIME) /
+                    stlClock_GetPrescaler(base, cntNum)));
+    #elif (defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS))
+    uint32_t CLOCK_TEST_TIME_TIMER_PERIOD =
+        ((uint32_t)((((uint64_t)Cy_SysClk_ClkHfGetFrequency(STL_CLOCK_SOURCE_HFCLOCK) / 1000000U) * CLOCK_TEST_TIME) /
+                    stlClock_GetPrescaler(base, cntNum)));
+    #endif /*defined(CY_IP_MXS40SRSS)*/
     if (test_in_progress == 0u)
     {
         test_in_progress = 1u;
@@ -140,14 +195,23 @@ uint8_t SelfTest_Clock(TCPWM_Type* base, uint32_t cntNum)
         Cy_TCPWM_Counter_Enable(base, cntNum);
         #endif
         /* wait 250uS */
-        Cy_TCPWM_Counter_SetPeriod(base, cntNum, CLOCK_TEST_TIME_TIMER_PERIOD/4);
+        const uint32_t periodToSet = (CLOCK_TEST_TIME_TIMER_PERIOD / 4u);
+        Cy_TCPWM_Counter_SetPeriod(base, cntNum, periodToSet);
         #else
         #if defined(CY_IP_MXTCPWM)
         Cy_TCPWM_Counter_Enable(base, cntNum);
         #endif
         /* Wait 1000uS */
-        Cy_TCPWM_Counter_SetPeriod(base, cntNum, CLOCK_TEST_TIME_TIMER_PERIOD);
+        const uint32_t periodToSet = CLOCK_TEST_TIME_TIMER_PERIOD;
+        Cy_TCPWM_Counter_SetPeriod(base, cntNum, periodToSet);
         #endif /* End ERROR_IN_CLOCK */
+
+        const uint32_t periodApplied = Cy_TCPWM_Counter_GetPeriod(base, cntNum);
+        if (periodApplied != periodToSet)
+        {
+            test_in_progress = 0u;
+            return ERROR_BAD_PARAM;
+        }
 
         /* Read WDT timer initial value */
         counter_0 = Cy_WDT_GetCount();

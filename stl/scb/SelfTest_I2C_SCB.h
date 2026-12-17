@@ -78,6 +78,24 @@
  * \{
  */
 
+/*****************************************************************************
+* Function Name: SelfTest_I2C_Change_Slave_Address
+***************************************************************************//**
+*
+*  Changes the I2C slave address used by the master transfer configuration.
+*
+* \param new_addr
+*  The new I2C slave address.
+*
+* \return
+*  \ref OK_STATUS (0) - Address updated successfully. <br>
+*
+* \note
+*
+*****************************************************************************/
+uint8_t SelfTest_I2C_Change_Slave_Address(uint8_t new_addr);
+
+
 /*******************************************************************************
 * Function Name: SelfTest_I2C_SCB
 ****************************************************************************//**
@@ -126,9 +144,6 @@ uint8_t SelfTest_I2C_SCB(CySCB_Type* master_base, cy_stc_scb_i2c_context_t* mast
 /** \addtogroup group_i2c_macros
  * \{
  */
-/** I2C Slave address to communicate with */
-#define I2C_SLAVE_ADDR                  (0x08u)
-
 /** No data byte to send */
 #define PACKET_SIZE                     (1u)
 

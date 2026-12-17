@@ -37,8 +37,9 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "group__group__adc__config.html",
-"group__group__dmac__functions.html",
-"group__group__spi.html"
+"group__group__cpu__macros.html#ga8650fbf42297fa1fbf3a8d9a994ea439",
+"group__group__pwm__functions.html#gab6be3c63d114912639027896f26fc39b",
+"stl_usage_analog_and_mixed_signal.html#autotoc_md131"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

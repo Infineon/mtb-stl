@@ -1,6 +1,8 @@
 /*******************************************************************************
 * File Name: SelfTest_RAM_March_GCC.S
 *
+* Version: 1.0
+*
 * Description:
 *  This file contains assembly-based SRAM March test functions for GCC ARM
 *  compiler. Implements stack-free RAM testing suitable for both variable

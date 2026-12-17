@@ -118,7 +118,9 @@ Functions</h2></td></tr>
 <p>The selected group's differential channel 0 is converted with the AFE off, then at 8.25x, then at 16.5x gain. The test passes when the raw (AFE-off) code is inside the caller's expected window, neither amplified code is saturated, and both amplified codes match the raw code scaled by their gain (and the 16.5x code is about twice the 8.25x code) within the caller's tolerance. The original ADC and AFE configuration is saved and restored.</p>
 <dl class="section note"><dt>Note</dt><dd>The AFE differential input has no on-chip stimulus. Before calling this function the application must apply a small, stable differential to the selected group's AFE pins (AIN0P/AIN0N, AIN4P/AIN4N, AIN6P/AIN6N or AIN8P/AIN8N), with both pins within [VSSA - 0.25 V, 1 V] and the differential small enough that the 16.5x reading stays on-scale.</dd>
 <dd>
-The application is responsible for calling <code>Cy_PPCA_CNFG_Init()</code> and <code>Cy_PPCA_Enable()</code>, and for bringing up AREF, before calling this function.</dd></dl>
+The application is responsible for calling <code>Cy_PPCA_CNFG_Init()</code> and <code>Cy_PPCA_Enable()</code>, and for bringing up AREF, before calling this function.</dd>
+<dd>
+This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">config</td><td>Pointer to the test configuration <a class="el" href="group__group__atop__afe__data__structures.html#structstl__atop__afe__config__t">stl_atop_afe_config_t</a>.</td></tr>

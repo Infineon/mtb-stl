@@ -61,6 +61,8 @@
  *   <tr><td>\ref SelfTest_ECC_Ram</td><td>PSOC Control</td><td>RAM</td><td>Valid SRAM address</td></tr>
  * </table>
  *
+ * The ECC APIs are not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+ *
  *
  * \defgroup group_ecc_macros Macros
  * \defgroup group_ecc_enums Enumerated Types
@@ -106,7 +108,16 @@
     #endif
 #endif
 
-#if (defined (CY_IP_MXS40FAULT) || defined (CY_IP_MXFAULT) || defined (CY_DOXYGEN))
+/* The Flash and RAM ECC tests use the Flash driver and the FLASHC/RAMC ECC faults. Devices
+ * with an RRAM controller (PSOC Edge) have neither; the RRAM ECC tests of those devices are in
+ * SelfTest_RRAM_Ecc.h. The tests are also not available on the PPCA CPU cores of
+ * PSOC Control C3 M8 devices. */
+#if (defined (CY_IP_MXS40FAULT) || defined (CY_IP_MXFAULT)) && !defined (CY_IP_MXS22RRAMC) && \
+    !defined (COMPONENT_PPCA_DEVICE)
+#define STL_ECC_FLASH_RAM_SUPPORTED
+#endif
+
+#if (defined (STL_ECC_FLASH_RAM_SUPPORTED) || defined (CY_DOXYGEN))
 #include "cy_sysfault.h"
 
 /** \cond INTERNAL */
@@ -755,7 +766,7 @@ uint8_t SelfTest_ECC_Ram_Provoke(RAMC_Type* ramc,
 
 /** \}group_ecc */
 
-#endif /* if (defined (CY_IP_MXS40FAULT) || defined (CY_IP_MXFAULT) || defined (CY_DOXYGEN)) */
+#endif /* if (defined (STL_ECC_FLASH_RAM_SUPPORTED) || defined (CY_DOXYGEN)) */
 #endif /* SELFTEST_ECC_H */
 
 /* [] END OF FILE */

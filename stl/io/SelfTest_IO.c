@@ -39,8 +39,7 @@
 #include "SelfTest_ErrorInjection.h"
 #include <stdint.h>
 
-/* This is a temp WA as there is no API to convert GPIO base to HSIOM base. */
-/* The coresponding ticket is opened.                                       */
+/* No API converts a GPIO base to the HSIOM base, so GPIO2HSIOM_PTR derives it. */
 #if ((defined (CY_IP_MXS40SIOSS) || defined (CY_IP_MXS40IOSS) || defined (CY_IP_MXS22IOSS)) && \
     defined(CY_PDL_TZ_ENABLED))
 #define GPIO2HSIOM_PTR(base)   ((HSIOM_SECURE_PRT_Type*)CY_HSIOM_SECURE_BASE + \
@@ -493,6 +492,36 @@ static GPIO_PRT_Type* stlIo_portRegs[] =
         * defined(CY_DEVICE_SERIES_XMC5300))
         */
 
+#if defined(CY_DEVICE_PSE84)
+static const uint8_t stlIo_pinToTest[IO_PORTS];
+
+/* IO ports register addresses */
+static GPIO_PRT_Type* stlIo_portRegs[] =
+{
+    GPIO_PRT0,
+    GPIO_PRT1,
+    GPIO_PRT2,
+    GPIO_PRT3,
+    GPIO_PRT4,
+    GPIO_PRT5,
+    GPIO_PRT6,
+    GPIO_PRT7,
+    GPIO_PRT8,
+    GPIO_PRT9,
+    GPIO_PRT10,
+    GPIO_PRT11,
+    GPIO_PRT12,
+    GPIO_PRT13,
+    GPIO_PRT14,
+    GPIO_PRT15,
+    GPIO_PRT16,
+    GPIO_PRT17,
+    GPIO_PRT18,
+    GPIO_PRT19,
+    GPIO_PRT20,
+    GPIO_PRT21,
+};
+#endif /* if defined(CY_DEVICE_PSE84) */
 /*******************************************************************************
  * Function Name: SelfTest_IO_GetPortError
  ********************************************************************************

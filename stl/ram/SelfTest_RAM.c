@@ -343,12 +343,31 @@ uint8_t SelfTest_SRAM_GALPAT(uint8_t* startAddr, uint32_t size, uint8_t* buffAdd
 *******************************************************************************/
 static uint32_t stlRam_stackPointer;
 static uint32_t stlRam_currentStackSize;
+/* Not a stack local: the stack is switched and restored during the test. */
+static uint8_t stlRam_stackTestStatus;
+
+/*
+ * Encapsulate the inline assembly required for stack pointer manipulation in
+ * dedicated helpers so the assembly is isolated and traceable to a single point.
+ */
+__STATIC_FORCEINLINE uint32_t stlRam_GetStackPointer(void)
+{
+    uint32_t stackPointer = 0u;
+    __asm volatile("mov %0, sp" : "=r" (stackPointer));
+    return stackPointer;
+}
+
+
+__STATIC_FORCEINLINE void stlRam_SetStackPointer(uint32_t stackPointer)
+{
+    __asm volatile("mov sp, %0" :: "r" (stackPointer));
+}
 
 
 uint8_t SelfTest_SRAM_Stack(uint8_t* stackBase, uint32_t stackSize, uint8_t* altStackBase)
 {
-    uint8_t stackTestStatus = OK_STATUS;
-    __asm volatile("mov %0, sp" : "=r" (stlRam_stackPointer));
+    stlRam_stackTestStatus = OK_STATUS;
+    stlRam_stackPointer = stlRam_GetStackPointer();
     stlRam_currentStackSize = ((uint32_t)stackBase - stlRam_stackPointer);
 
     /* Check the proper buffer address is provided for store/restore */
@@ -358,11 +377,11 @@ uint8_t SelfTest_SRAM_Stack(uint8_t* stackBase, uint32_t stackSize, uint8_t* alt
         return ERROR_STATUS;
     }
     copy_buffer((uint8_t*)stlRam_stackPointer, stackBase, altStackBase - stlRam_currentStackSize);
-    __asm volatile("mov sp, %0" :: "r" ((uint32_t)altStackBase - stlRam_currentStackSize));
-    stackTestStatus = SelfTest_SRAM_MARCH(stackBase - stackSize, stackSize, NULL, 0);
+    stlRam_SetStackPointer((uint32_t)altStackBase - stlRam_currentStackSize);
+    stlRam_stackTestStatus = SelfTest_SRAM_MARCH(stackBase - stackSize, stackSize, NULL, 0);
     copy_buffer((uint8_t*)altStackBase - stlRam_currentStackSize, altStackBase, (uint8_t*)stlRam_stackPointer);
-    __asm volatile("mov sp, %0" :: "r" (stlRam_stackPointer));
-    return stackTestStatus;
+    stlRam_SetStackPointer(stlRam_stackPointer);
+    return stlRam_stackTestStatus;
 }
 
 
@@ -794,18 +813,7 @@ uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress,
     /* Verify 4-byte alignment */
     CY_ASSERT(((startAddress | endAddress | blockSize | backupAddress) & 0x03uL) == 0u);
 
-    #if defined(__ARMCC_VERSION) || defined(__ICCARM__) || (defined(__GNUC__) && !defined(__clang__))
-    /* ARM Compiler, IAR, or GCC_ARM */
     ret = SelfTest_SRAM_March_Full_Asm(startAddress, endAddress, blockSize, backupAddress, mode);
-    #else
-    /* Unsupported toolchain */
-    (void)startAddress;
-    (void)endAddress;
-    (void)blockSize;
-    (void)backupAddress;
-    (void)mode;
-    ret = ERROR_STATUS;
-    #endif
 
     return ret;
 }
@@ -823,19 +831,7 @@ uint8_t SelfTest_SRAM_March_Runtime(uint32_t startAddress,
     /* Verify 4-byte alignment */
     CY_ASSERT(((startAddress | endAddress | blockSize | backupAddress) & 0x03uL) == 0u);
 
-    #if defined(__ARMCC_VERSION) || defined(__ICCARM__) || (defined(__GNUC__) && !defined(__clang__))
-    /* ARM Compiler, IAR, or GCC_ARM */
     ret = SelfTest_SRAM_March_Runtime_Asm(startAddress, endAddress, currentAddress, blockSize, backupAddress, mode);
-    #else
-    /* Unsupported toolchain */
-    (void)startAddress;
-    (void)endAddress;
-    (void)currentAddress;
-    (void)blockSize;
-    (void)backupAddress;
-    (void)mode;
-    ret = ERROR_STATUS;
-    #endif // if defined(__ARMCC_VERSION) || defined(__ICCARM__) || (defined(__GNUC__) && !defined(__clang__))
 
     return ret;
 }

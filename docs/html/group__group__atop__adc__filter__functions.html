@@ -121,6 +121,7 @@ Functions</h2></td></tr>
 <p>Performs a self-test of the ATOP ADC digital filter chain for the given ADC group by running the selected filter types on each filter instance of that group. </p>
 <p>The filter types to run are chosen with a bit mask (like <a class="el" href="group__group__clb__functions.html#ga67b8c15e927ba9ac22ba7e875bf25fe2">SelfTest_CLB</a>).</p>
 <p>For each selected filter type, a known input sample sequence is applied with only that filter enabled (all other stages bypassed), and the read-back output is compared against the value expected for the filter's transfer function within a tolerance. The original ADC / filter configuration is preserved and restored on return so the test can be interleaved with normal use of the other ADC groups.</p>
+<dl class="section note"><dt>Note</dt><dd>This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">adcGroup</td><td>ADC group selector. One of <a class="el" href="group__group__atop__adc__filter__macros.html#ga62da52a8090059db1181f6a58591315a">ATOP_ADC_FILTER_GROUP_0</a> .. <a class="el" href="group__group__atop__adc__filter__macros.html#gac77d0b4f170634e63c6e83e7f650ebed">ATOP_ADC_FILTER_GROUP_3</a>.</td></tr>

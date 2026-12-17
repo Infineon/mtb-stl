@@ -70,7 +70,7 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN)
+#if (defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN)
 
 /** \addtogroup group_atop_dcsg_functions
  * \{
@@ -105,6 +105,9 @@
 * The PPCA subsystem must be enabled by calling Cy_PPCA_Enable(PPCA_CNFG)
 * before invoking this function.
 *
+* \note
+* This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * Example usage:
 * \code
 * Cy_PPCA_Enable(PPCA_CNFG);
@@ -129,7 +132,7 @@ uint8_t SelfTests_ATOP_DCSG(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
 
 /** \} group_atop_dcsg */
 
-#endif /* CY_IP_MXS40PPSS */
+#endif /* (CY_IP_MXS40PPSS && !COMPONENT_PPCA_DEVICE) || CY_DOXYGEN */
 
 #endif /* SELFTEST_ATOP_DCSG_H */
 

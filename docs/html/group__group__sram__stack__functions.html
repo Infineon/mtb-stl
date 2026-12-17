@@ -125,6 +125,7 @@ Functions</h2></td></tr>
 
 <p>This function performs the self test on Stack. </p>
 <p>It can detect stuck-at faults and direct coupling faults. The RAM tests are destructible in nature, so this function copies the stack in use to the provided RAM area. Once the test is completed, the stack is copied back to its original location. Because of the RAM destructible behavior, it is advisable to disable the interrupts before starting the test.</p>
+<dl class="section note"><dt>Note</dt><dd>This test runs only in blocking mode.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">stackBase</td><td>The pointer to the Stack Base. </td></tr>

@@ -144,6 +144,8 @@ Macros</h2></td></tr>
 <tr class="memitem:gaf72a0ee4b35fb7b2423fc3071517ede5" id="r_gaf72a0ee4b35fb7b2423fc3071517ede5"><td class="memItemLeft" align="right" valign="top"><a id="gaf72a0ee4b35fb7b2423fc3071517ede5" name="gaf72a0ee4b35fb7b2423fc3071517ede5"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>MTB_STL_ERROR_TIMEOUT</b>&#160;&#160;&#160;(10u)</td></tr>
 <tr class="memdesc:gaf72a0ee4b35fb7b2423fc3071517ede5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Timeout return status - waiting for hardware event exceeded timeout. <br /></td></tr>
+<tr class="memitem:gacb0b931703763c770a01c22342e3aa72" id="r_gacb0b931703763c770a01c22342e3aa72"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gacb0b931703763c770a01c22342e3aa72">ERROR_RRAM_OTP_NOT_USABLE</a>&#160;&#160;&#160;(11u)</td></tr>
+<tr class="memdesc:gacb0b931703763c770a01c22342e3aa72"><td class="mdescLeft">&#160;</td><td class="mdescRight">RRAM ECC injection self-test: the reserved OTP region cannot be used.  <br /></td></tr>
 <tr class="memitem:gadf50bb789cd8557db20effed474a6251" id="r_gadf50bb789cd8557db20effed474a6251"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a>&#160;&#160;&#160;(2u)</td></tr>
 <tr class="memdesc:gadf50bb789cd8557db20effed474a6251"><td class="mdescLeft">&#160;</td><td class="mdescRight">Startup Configuration Registers self-test (CRC mode): the CRC baseline was just stored on the first run.  <br /></td></tr>
 <tr class="memitem:gadc3a54eab88ff012fd5469e09afce4d7" id="r_gadc3a54eab88ff012fd5469e09afce4d7"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a>&#160;&#160;&#160;(2u)</td></tr>
@@ -322,6 +324,23 @@ Macros</h2></td></tr>
 
 <p>Digital I/O self-test: the tested pin is shorted to ground. </p>
 <p>Module-scoped: shares the value 2 with <a class="el" href="#gae2438a88b3f5542e89b54cefd0f18d3a">ERROR_STACK_UNDERFLOW</a>, <a class="el" href="#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a> and <a class="el" href="#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a>. </p>
+
+</div>
+</div>
+<a id="gacb0b931703763c770a01c22342e3aa72" name="gacb0b931703763c770a01c22342e3aa72"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gacb0b931703763c770a01c22342e3aa72">&#9670;&#160;</a></span>ERROR_RRAM_OTP_NOT_USABLE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define ERROR_RRAM_OTP_NOT_USABLE&#160;&#160;&#160;(11u)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>RRAM ECC injection self-test: the reserved OTP region cannot be used. </p>
+<p>It holds content that is not a prepared pattern, or the preparation write failed or is write protected. This is not an ECC failure. Module-scoped. </p>
 
 </div>
 </div>

@@ -39,7 +39,7 @@
 #include "SelfTest_ATOP_DCSG.h"
 #include "SelfTest_ErrorInjection.h"
 
-#if defined(CY_IP_MXS40PPSS)
+#if defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 #include "cy_ppca_cnfg.h"
 #include "cy_ppca_aref.h"
@@ -65,6 +65,9 @@
 /** DAC settling time in milliseconds */
 #define ATOP_DCSG_DAC_SETTLE_TIME_MS    10U
 
+/** AREF bandgap settling time in microseconds after AREF is enabled */
+#define ATOP_DCSG_AREF_SETTLE_US        10000U
+
 /*******************************************************************************
 * Static Configuration Structures
 *******************************************************************************/
@@ -74,7 +77,7 @@ static const cy_stc_ppca_aref_config_t stlAtopDcsg_arefConfig =
 {
     .aref_mode            = false,
     .enable_current_to_ts = false,
-    .analog_ctrl          = CY_AREF_FORCE_POR_0,
+    .analog_ctrl          = CY_AREF_FORCE_POR_1,
     .vref_source_sel      = CY_LOCALLY_GENERATED_VREF,
 };
 
@@ -192,13 +195,19 @@ static void ATOP_DCSG_RestoreState(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
     /* Disable peripherals in reverse init order before restoring state */
     Cy_PPCA_DCSG_Disable(dcsgBase);
     Cy_PPCA_DAC_Disable(dacBase);
-    Cy_PPCA_AREF_Disable(PPCA_ATOPSS_ADC_GRP0_AREF);
+
+    /* Keep AREF running if it was enabled before the test */
+    if (0U == (state->arefCtl & PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_ENABLED_Msk))
+    {
+        Cy_PPCA_AREF_Disable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    }
 
     /* Restore state in init order (respecting HW dependencies) */
 
-    /* Restore AREF state (analog reference - needed by all) */
-    PPCA_ATOPSS_ADC_GRP0_AREF->AREF_ANA_CTL = state->arefAnaCtl;
+    /* Restore AREF state (analog reference - needed by all). ANA_CTL writes take effect only while AREF is
+     * enabled, so AREF_CTL is written first. */
     PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL = state->arefCtl;
+    PPCA_ATOPSS_ADC_GRP0_AREF->AREF_ANA_CTL = state->arefAnaCtl;
 
     /* Restore DCSG state */
     dcsgBase->DCSG_CNFG = state->dcsgCnfg;
@@ -226,8 +235,22 @@ static void ATOP_DCSG_Init(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
                            const cy_stc_ppca_dcsg_config_t* dcsgCfg)
 {
     /* 1. Initialize and enable AREF */
-    Cy_PPCA_AREF_Init(PPCA_ATOPSS_ADC_GRP0_AREF, &stlAtopDcsg_arefConfig);
-    Cy_PPCA_AREF_Enable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    if (0U == (PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL & PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_ENABLED_Msk))
+    {
+        Cy_PPCA_AREF_Init(PPCA_ATOPSS_ADC_GRP0_AREF, &stlAtopDcsg_arefConfig);
+        Cy_PPCA_AREF_Enable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    }
+    else
+    {
+        /* AREF Init would restart a running AREF; only select the test VREF source */
+        PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL =
+            (PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL & ~PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_VREF_SEL_Msk) |
+            _VAL2FLD(PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_VREF_SEL, stlAtopDcsg_arefConfig.vref_source_sel);
+    }
+
+    /* Force the AREF POR released and let the bandgap settle */
+    Cy_PPCA_AREF_SetAnalogCtrl(PPCA_ATOPSS_ADC_GRP0_AREF, CY_AREF_FORCE_POR_1);
+    Cy_SysLib_DelayUs(ATOP_DCSG_AREF_SETTLE_US);
 
     /* 2. Initialize and enable DAC in loopback mode */
     Cy_PPCA_DAC_Init(dacBase, &stlAtopDcsg_dacConfig);
@@ -369,6 +392,6 @@ static uint8_t SelfTests_ATOP_DCSG_RunTest(
 }
 
 
-#endif /* CY_IP_MXS40PPSS */
+#endif /* CY_IP_MXS40PPSS && !COMPONENT_PPCA_DEVICE */
 
 /* [] END OF FILE */

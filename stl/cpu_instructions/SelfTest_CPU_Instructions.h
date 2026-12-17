@@ -69,8 +69,8 @@
 
 #if !defined(SELFTEST_CPU_INSTRUCTIONS_H)
 #define SELFTEST_CPU_INSTRUCTIONS_H
-#include "SelfTest_common.h"
 #include <cycfg.h>
+#include "SelfTest_common.h"
 
 /***************************************
 * Function Prototypes
@@ -85,7 +85,9 @@
 * Function Name: SelfTest_CPU_Instructions
 ****************************************************************************//**
 *
-*  This function performs the checkerboard test for all CPU instructions.
+*  This function dispatches to the toolchain-specific self-test, which checks
+*  representative arithmetic, logical, shift, compare, and bit-manipulation
+*  instructions, including condition flags.
 *
 *
 * \return
@@ -101,6 +103,7 @@ uint8_t SelfTest_CPU_Instructions(void);
 * Function Prototypes
 ***************************************/
 uint8_t SelfTest_CPU_Instructions_GCC(void);
+uint8_t SelfTest_CPU_Instructions_LLVM(void);
 uint8_t SelfTest_CPU_Instructions_IAR(void);
 uint8_t SelfTest_CPU_Instructions_ARM(void);
 /** \endcond */

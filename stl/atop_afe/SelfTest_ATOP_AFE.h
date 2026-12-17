@@ -108,7 +108,7 @@
 #include "cy_pdl.h"
 #include "SelfTest_common.h"
 
-#if defined(CY_IP_MXS40PPSS) || defined(CY_DOXYGEN)
+#if (defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)) || defined(CY_DOXYGEN)
 
 /** \addtogroup group_atop_afe_macros
  * \{
@@ -213,6 +213,8 @@ typedef struct
 * \note The application is responsible for calling \c Cy_PPCA_CNFG_Init() and
 * \c Cy_PPCA_Enable(), and for bringing up AREF, before calling this function.
 *
+* \note This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * \param config
 * Pointer to the test configuration \ref stl_atop_afe_config_t.
 *
@@ -231,7 +233,7 @@ uint8_t SelfTest_ATOP_AFE(const stl_atop_afe_config_t* config);
 
 /** \} group_atop_afe */
 
-#endif /* CY_IP_MXS40PPSS || CY_DOXYGEN */
+#endif /* (CY_IP_MXS40PPSS && !COMPONENT_PPCA_DEVICE) || CY_DOXYGEN */
 
 #endif /* !defined(SELFTEST_ATOP_AFE_H) */
 

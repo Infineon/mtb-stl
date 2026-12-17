@@ -93,21 +93,109 @@ $(function(){initNavTree('group__group__analog__functions.html','',''); });
 <div class="contents">
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">General Description</h2>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:stl_5Fopamp_5Ftest_5Fpoint_5Ft_5Fstructstl_5F_5Fopamp_5F_5Ftest_5F_5Fpoint_5F_5Ft" id="r_stl_5Fopamp_5Ftest_5Fpoint_5Ft_5Fstructstl_5F_5Fopamp_5F_5Ftest_5F_5Fpoint_5F_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#structstl__opamp__test__point__t">stl_opamp_test_point_t</a></td></tr>
+<tr class="memdesc:structstl__opamp__test__point__t"><td class="mdescLeft">&#160;</td><td class="mdescRight">DAC stimulus and expected SAR range for one Buffer test point.  <a href="#structstl__opamp__test__point__t">More...</a><br /></td></tr>
+<tr class="memitem:stl_5Fopamp_5Fpga_5Ftest_5Fpoint_5Ft_5Fstructstl_5F_5Fopamp_5F_5Fpga_5F_5Ftest_5F_5Fpoint_5F_5Ft" id="r_stl_5Fopamp_5Fpga_5Ftest_5Fpoint_5Ft_5Fstructstl_5F_5Fopamp_5F_5Fpga_5F_5Ftest_5F_5Fpoint_5F_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#structstl__opamp__pga__test__point__t">stl_opamp_pga_test_point_t</a></td></tr>
+<tr class="memdesc:structstl__opamp__pga__test__point__t"><td class="mdescLeft">&#160;</td><td class="mdescRight">PGA gain, expected SAR result, and percentage accuracy for one test point.  <a href="#structstl__opamp__pga__test__point__t">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ga4b667d77b973335906304f6a2fff7efd" id="r_ga4b667d77b973335906304f6a2fff7efd"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga4b667d77b973335906304f6a2fff7efd">SelfTests_Opamp</a> (SAR_Type *sar_base, int16_t expected_res, int16_t accuracy, uint32_t opamp_in_channel, bool count_to_mV)</td></tr>
 <tr class="memdesc:ga4b667d77b973335906304f6a2fff7efd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs OPAMP test and verifies if the measured voltage is in the accuracy range.  <br /></td></tr>
+<tr class="memitem:ga9e864d8ab001e066012170c7e3efc3db" id="r_ga9e864d8ab001e066012170c7e3efc3db"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga9e864d8ab001e066012170c7e3efc3db">SelfTests_Opamp_Buffer</a> (uint32_t opamp_idx, const <a class="el" href="#structstl__opamp__test__point__t">stl_opamp_test_point_t</a> points[<a class="el" href="group__group__analog__macros.html#ga7283b8a7b37f419b984eb766c59a5956">SELFTEST_AUTANALOG_OPAMP_TEST_POINTS</a>], int32_t measured[<a class="el" href="group__group__analog__macros.html#ga7283b8a7b37f419b984eb766c59a5956">SELFTEST_AUTANALOG_OPAMP_TEST_POINTS</a>], const cy_stc_autanalog_t *user_setup)</td></tr>
+<tr class="memdesc:ga9e864d8ab001e066012170c7e3efc3db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs the OPAMP Buffer test at two DAC input points and verifies both SAR results against their respective expected values and accuracies.  <br /></td></tr>
+<tr class="memitem:ga20a524cb5b0923da7f4d991a48b4ae0a" id="r_ga20a524cb5b0923da7f4d991a48b4ae0a"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga20a524cb5b0923da7f4d991a48b4ae0a">SelfTests_Opamp_PGA</a> (uint32_t opamp_idx, const <a class="el" href="#structstl__opamp__pga__test__point__t">stl_opamp_pga_test_point_t</a> *point, int32_t *measured, const cy_stc_autanalog_t *user_setup)</td></tr>
+<tr class="memdesc:ga20a524cb5b0923da7f4d991a48b4ae0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs a single-point non-inverting PGA measurement using PRB VBGR/TAP5 and checks it against the expected SAR result and percentage tolerance.  <br /></td></tr>
+<tr class="memitem:ga87babe8aa2be9c52a4e48f82aa467f82" id="r_ga87babe8aa2be9c52a4e48f82aa467f82"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga87babe8aa2be9c52a4e48f82aa467f82">SelfTests_PTComparator</a> (uint8_t comp_idx, uint8_t expected_res, int32_t *measured, const cy_stc_autanalog_t *user_setup)</td></tr>
+<tr class="memdesc:ga87babe8aa2be9c52a4e48f82aa467f82"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs the PTComp test.  <br /></td></tr>
 <tr class="memitem:gaea86eb3837d6899b558d8eb4f2c8fd49" id="r_gaea86eb3837d6899b558d8eb4f2c8fd49"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gaea86eb3837d6899b558d8eb4f2c8fd49">SelfTests_ADC_TrigIn</a> (uint32_t group, uint32_t channel, int32_t expected_res, int32_t accuracy, uint32_t trig_in)</td></tr>
 <tr class="memdesc:gaea86eb3837d6899b558d8eb4f2c8fd49"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs an ADC self-test by issuing a firmware SAR trigger and verifying that the measured result falls within the expected range.  <br /></td></tr>
 <tr class="memitem:gac4e7d0584933af065af68efc7158793e" id="r_gac4e7d0584933af065af68efc7158793e"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gac4e7d0584933af065af68efc7158793e">SelfTests_ADC</a> (SAR_Type *base, uint32_t channel, int16_t expected_res, int16_t accuracy, uint32_t vbg_channel, bool count_to_mV)</td></tr>
 <tr class="memdesc:gac4e7d0584933af065af68efc7158793e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs ADC test and verifies if the measured voltage is in the accuracy range.  <br /></td></tr>
+<tr class="memitem:ga9e0bc6a3666425ba46a24f533e660402" id="r_ga9e0bc6a3666425ba46a24f533e660402"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga9e0bc6a3666425ba46a24f533e660402">SelfTests_ADC</a> (int32_t expected_res, int32_t accuracy, int32_t *measured, const cy_stc_autanalog_t *user_setup)</td></tr>
+<tr class="memdesc:ga9e0bc6a3666425ba46a24f533e660402"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs ADC test and verifies if the measured result is in the accuracy range.  <br /></td></tr>
 <tr class="memitem:gaa62cee36638154714e8ff58dbe0bd7db" id="r_gaa62cee36638154714e8ff58dbe0bd7db"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gaa62cee36638154714e8ff58dbe0bd7db">SelfTests_Comparator</a> (LPCOMP_Type const *lpcomp_base, cy_en_lpcomp_channel_t lpcomp_channel, uint8_t expected_res)</td></tr>
 <tr class="memdesc:gaa62cee36638154714e8ff58dbe0bd7db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs Comparator test and verifies if the higher voltage on +ve terminal compared to -ve terminal generates a high output and vice verse.  <br /></td></tr>
 <tr class="memitem:ga017cdc43bcf6ac462143e5c2c02e4b41" id="r_ga017cdc43bcf6ac462143e5c2c02e4b41"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga017cdc43bcf6ac462143e5c2c02e4b41">SelfTests_DAC</a> (CTDAC_Type *dacBase, SAR_Type *adcBase, uint32_t adcChannel)</td></tr>
 <tr class="memdesc:ga017cdc43bcf6ac462143e5c2c02e4b41"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs DAC test and verifies that the input of DAC and output from ADC are the same.  <br /></td></tr>
+<tr class="memitem:ga0c8bfddb4e35d640a3d8215553de3686" id="r_ga0c8bfddb4e35d640a3d8215553de3686"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga0c8bfddb4e35d640a3d8215553de3686">SelfTests_DAC</a> (uint8_t dac_idx, int32_t expected_res, int32_t accuracy, int32_t *measured, const cy_stc_autanalog_t *user_setup)</td></tr>
+<tr class="memdesc:ga0c8bfddb4e35d640a3d8215553de3686"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs the LPPASS DAC test and verifies if the measured result is in the accuracy range.  <br /></td></tr>
 <tr class="memitem:ga15bc86d564d908382fd8b77aa7a4b57f" id="r_ga15bc86d564d908382fd8b77aa7a4b57f"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga15bc86d564d908382fd8b77aa7a4b57f">SelfTests_DAC_TrigIn</a> (uint32_t adc_channel, uint32_t dac_slice, uint32_t dac_val, int16_t expected_res, int16_t accuracy, uint32_t adc_trig_in, uint32_t dac_trig_in)</td></tr>
 <tr class="memdesc:ga15bc86d564d908382fd8b77aa7a4b57f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Performs DAC test and verifies that the input of DAC and output from ADC are the same.  <br /></td></tr>
 </table>
+<hr/><h2 id="header-inline_5Fclasses" class="groupheader">Data Structure Documentation</h2>
+<a name="structstl__opamp__test__point__t" id="structstl__opamp__test__point__t"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#structstl__opamp__test__point__t">&#9670;&#160;</a></span>stl_opamp_test_point_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">struct stl_opamp_test_point_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<table class="fieldtable">
+<tr><th colspan="3">Data Fields</th></tr>
+<tr><td class="fieldtype">
+<a id="a7c2dfb26444724c79b6c80e143fe6e19" name="a7c2dfb26444724c79b6c80e143fe6e19"></a>int16_t</td>
+<td class="fieldname">
+dac_code</td>
+<td class="fielddoc">
+DAC1 input code. </td></tr>
+<tr><td class="fieldtype">
+<a id="a927af56ce1685d797cfe61ac70908316" name="a927af56ce1685d797cfe61ac70908316"></a>int16_t</td>
+<td class="fieldname">
+expected_res</td>
+<td class="fielddoc">
+Expected SAR result in counts. </td></tr>
+<tr><td class="fieldtype">
+<a id="a3891c4920843e174c42cb1f729c0ac5d" name="a3891c4920843e174c42cb1f729c0ac5d"></a>int16_t</td>
+<td class="fieldname">
+accuracy</td>
+<td class="fielddoc">
+Allowed absolute deviation in counts. </td></tr>
+</table>
+
+</div>
+</div>
+<a name="structstl__opamp__pga__test__point__t" id="structstl__opamp__pga__test__point__t"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#structstl__opamp__pga__test__point__t">&#9670;&#160;</a></span>stl_opamp_pga_test_point_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">struct stl_opamp_pga_test_point_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<table class="fieldtable">
+<tr><th colspan="3">Data Fields</th></tr>
+<tr><td class="fieldtype">
+<a id="a8afba15d77907930b0184aceb125f30d" name="a8afba15d77907930b0184aceb125f30d"></a>cy_en_autanalog_stt_ctb_oa_gain_t</td>
+<td class="fieldname">
+gain</td>
+<td class="fielddoc">
+PGA gain; the API currently supports 2x and 4x. </td></tr>
+<tr><td class="fieldtype">
+<a id="aa24d03f9a470a3a0ab2356ceda39795e" name="aa24d03f9a470a3a0ab2356ceda39795e"></a>int16_t</td>
+<td class="fieldname">
+expected_res</td>
+<td class="fielddoc">
+Expected SAR result in counts. </td></tr>
+<tr><td class="fieldtype">
+<a id="a2e603c9eac8c40bcce686fe311fa5817" name="a2e603c9eac8c40bcce686fe311fa5817"></a>uint8_t</td>
+<td class="fieldname">
+accuracy_percent</td>
+<td class="fielddoc">
+Allowed deviation as a percentage of expected_res, from 0 to 100. </td></tr>
+</table>
+
+</div>
+</div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ga4b667d77b973335906304f6a2fff7efd" name="ga4b667d77b973335906304f6a2fff7efd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ga4b667d77b973335906304f6a2fff7efd">&#9670;&#160;</a></span>SelfTests_Opamp()</h2>
@@ -157,6 +245,148 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>
+
+</div>
+</div>
+<a id="ga9e864d8ab001e066012170c7e3efc3db" name="ga9e864d8ab001e066012170c7e3efc3db"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga9e864d8ab001e066012170c7e3efc3db">&#9670;&#160;</a></span>SelfTests_Opamp_Buffer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTests_Opamp_Buffer </td>
+          <td>(</td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>opamp_idx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#structstl__opamp__test__point__t">stl_opamp_test_point_t</a></td>          <td class="paramname"><span class="paramname"><em>points</em></span>[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS], </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>measured</em></span>[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS], </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const cy_stc_autanalog_t *</td>          <td class="paramname"><span class="paramname"><em>user_setup</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Performs the OPAMP Buffer test at two DAC input points and verifies both SAR results against their respective expected values and accuracies. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">opamp_idx</td><td>The opamp index: 0..1 - CTB0 OA0/OA1, 2..3 - CTB1 OA0/OA1 (up to <a class="el" href="group__group__analog__macros.html#gabb68638ac3c0f963e8f36512db34eda6">SELFTEST_AUTANALOG_OPAMP_NUM</a> - 1). </td></tr>
+    <tr><td class="paramname">points</td><td>Two DAC input points. Each point specifies the DAC code, expected SAR result in counts, and allowed deviation in counts. </td></tr>
+    <tr><td class="paramname">measured</td><td>Receives the measured SAR counts for both points. Negative if no result was obtained: -1 not run, -2 configuration load failed, -3 DAC read-back mismatch, -4 Autonomous Controller did not stop, -5 no new conversion result, -6 block did not power down. May be NULL. </td></tr>
+    <tr><td class="paramname">user_setup</td><td>The application Autonomous Analog configuration (for example the generated autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled. When provided, the block must be enabled at the call, because its interrupt masks are read.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Both points passed and the user configuration was restored <br  />
+ <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - Invalid index or point arguments <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - A point failed, the test could not run, the block did not power down (it is then left disabled and <code class="param">user_setup</code> is not applied), or the user configuration could not be restored <br  />
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own configuration, so the application must stop using the block (including its interrupts, DMA and outputs) before the call. On return the block is disabled and, if <code class="param">user_setup</code> is not NULL, re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is neither in <code class="param">user_setup</code> nor an interrupt mask (run-time DAC waveform and drive mode, start of the Autonomous Controller) has to be re-applied by the application. </dd></dl>
+
+</div>
+</div>
+<a id="ga20a524cb5b0923da7f4d991a48b4ae0a" name="ga20a524cb5b0923da7f4d991a48b4ae0a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga20a524cb5b0923da7f4d991a48b4ae0a">&#9670;&#160;</a></span>SelfTests_Opamp_PGA()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTests_Opamp_PGA </td>
+          <td>(</td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>opamp_idx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="#structstl__opamp__pga__test__point__t">stl_opamp_pga_test_point_t</a> *</td>          <td class="paramname"><span class="paramname"><em>point</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>measured</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const cy_stc_autanalog_t *</td>          <td class="paramname"><span class="paramname"><em>user_setup</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Performs a single-point non-inverting PGA measurement using PRB VBGR/TAP5 and checks it against the expected SAR result and percentage tolerance. </p>
+<p>The supported gains are 2.00 and 4.00. The application Autonomous Analog configuration and interrupt masks are restored when possible. For the PSE84 example, expected SAR counts assume VDDA = 1.8 V, nominal VBGR = 0.9 V, and PRB TAP5 = 0.375 * VBGR (337.5 mV). Estimate the count as 4096 * gain * VBGR * 0.375 / VDDA; the application supplies the expected count.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">opamp_idx</td><td>The CTB opamp index: 0..<a class="el" href="group__group__analog__macros.html#gabb68638ac3c0f963e8f36512db34eda6">SELFTEST_AUTANALOG_OPAMP_NUM</a> - 1. </td></tr>
+    <tr><td class="paramname">point</td><td>PGA gain (2.00 or 4.00), positive expected SAR count, and allowed percentage deviation (0..100). </td></tr>
+    <tr><td class="paramname">measured</td><td>Receives the fresh SAR count; may be NULL. </td></tr>
+    <tr><td class="paramname">user_setup</td><td>The application Autonomous Analog configuration (for example the generated autonomous_analog_init) to re-apply after the test. NULL leaves the block disabled. When provided, the block must be enabled at the call because its interrupt masks are read.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section note"><dt>Note</dt><dd>This test is intrusive and has the same block ownership and restoration requirements as <a class="el" href="#ga9e864d8ab001e066012170c7e3efc3db">SelfTests_Opamp_Buffer</a>.</dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - The point passed and, if provided, the user configuration was restored <br  />
+ <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - Invalid index or point arguments <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - The measurement failed, the block did not power down, or the user configuration could not be restored <br  />
+ </dd></dl>
+
+</div>
+</div>
+<a id="ga87babe8aa2be9c52a4e48f82aa467f82" name="ga87babe8aa2be9c52a4e48f82aa467f82"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga87babe8aa2be9c52a4e48f82aa467f82">&#9670;&#160;</a></span>SelfTests_PTComparator()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTests_PTComparator </td>
+          <td>(</td>
+          <td class="paramtype">uint8_t</td>          <td class="paramname"><span class="paramname"><em>comp_idx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t</td>          <td class="paramname"><span class="paramname"><em>expected_res</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>measured</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const cy_stc_autanalog_t *</td>          <td class="paramname"><span class="paramname"><em>user_setup</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Performs the PTComp test. </p>
+<p>Two PRB outputs drive the inputs of one comparator of the PTComp and the test verifies that the comparator output is the expected one. The PRB taps in the State Transition Table are set for the expected result before the test configuration is loaded, so both possible outputs can be tested on either comparator.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">comp_idx</td><td>The PTComp comparator to test: 0..<a class="el" href="group__group__analog__macros.html#ga004d3efaf6492ae6846bc0cf8b174642">SELFTEST_AUTANALOG_PTCOMP_NUM</a> - 1. </td></tr>
+    <tr><td class="paramname">expected_res</td><td>Expected comparator output: <a class="el" href="group__group__analog__macros.html#ga0597ef983520beca3d1209a51cc1305e">ANALOG_COMP_RESULT1</a> (1, non-inverting input above the inverting one) or <a class="el" href="group__group__analog__macros.html#ga1db4cb2b30e107bf735de53b5c16788c">ANALOG_COMP_RESULT2</a> (0). Any non-zero value is treated as 1. </td></tr>
+    <tr><td class="paramname">measured</td><td>Receives the measured comparator output (0 or 1). Negative if no result was obtained: -1 not run (invalid comparator index), -2 power-up or configuration load failed, -3 Autonomous Controller did not stop. May be NULL. </td></tr>
+    <tr><td class="paramname">user_setup</td><td>The application Autonomous Analog configuration (for example the generated autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled. When provided, the block must be enabled at the call, because its interrupt masks are read.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed and the user configuration was restored <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed, invalid index, the test could not be run, or the user configuration could not be restored <br  />
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own configuration, so the application must stop using the block (including its interrupts, DMA and outputs) before the call. On return the block is disabled and, if <code class="param">user_setup</code> is not NULL, re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is neither in <code class="param">user_setup</code> nor an interrupt mask (run-time DAC waveform and drive mode, start of the Autonomous Controller) has to be re-applied by the application. </dd></dl>
 
 </div>
 </div>
@@ -224,7 +454,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="gac4e7d0584933af065af68efc7158793e" name="gac4e7d0584933af065af68efc7158793e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#gac4e7d0584933af065af68efc7158793e">&#9670;&#160;</a></span>SelfTests_ADC()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#gac4e7d0584933af065af68efc7158793e">&#9670;&#160;</a></span>SelfTests_ADC() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -281,6 +511,53 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ga9e0bc6a3666425ba46a24f533e660402" name="ga9e0bc6a3666425ba46a24f533e660402"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga9e0bc6a3666425ba46a24f533e660402">&#9670;&#160;</a></span>SelfTests_ADC() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTests_ADC </td>
+          <td>(</td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>expected_res</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>accuracy</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>measured</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const cy_stc_autanalog_t *</td>          <td class="paramname"><span class="paramname"><em>user_setup</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Performs ADC test and verifies if the measured result is in the accuracy range. </p>
+<p>DAC0 drives the SAR ADC MUX0 channel through the LPPASS Autonomous Analog block in continuous scan mode.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">expected_res</td><td>Expected DAC code / SAR result in counts. The same value is written to DAC0 and compared against the SAR MUX0 result. </td></tr>
+    <tr><td class="paramname">accuracy</td><td>Accuracy in counts (<a class="el" href="group__group__analog__macros.html#gab8dd56c44eeed3d920dad9bb91ce7351">ANALOG_ADC_ACCURACY</a>). </td></tr>
+    <tr><td class="paramname">measured</td><td>Receives the measured counts. Negative if no result was obtained: -1 not run, -2 the block did not power down (before loading the test configuration or before restoring <code class="param">user_setup</code>), -3 configuration load failed, -4 DAC read-back mismatch, -5 Autonomous Controller did not stop, -6 no new conversion result within the timeout, -7 the user configuration could not be restored. May be NULL. </td></tr>
+    <tr><td class="paramname">user_setup</td><td>The application Autonomous Analog configuration (for example the generated autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled. When provided, the block must be enabled at the call, because its interrupt masks are read.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed and the user configuration was restored <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed, the test could not be run, the block did not power down (it is then left disabled and <code class="param">user_setup</code> is not applied), or the user configuration could not be restored <br  />
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own configuration, so the application must stop using the block (including its interrupts, DMA and outputs) before the call. On return the block is disabled and, if <code class="param">user_setup</code> is not NULL, re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is neither in <code class="param">user_setup</code> nor an interrupt mask (start of the Autonomous Controller) has to be re-applied by the application. </dd></dl>
+
+</div>
+</div>
 <a id="gaa62cee36638154714e8ff58dbe0bd7db" name="gaa62cee36638154714e8ff58dbe0bd7db"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#gaa62cee36638154714e8ff58dbe0bd7db">&#9670;&#160;</a></span>SelfTests_Comparator()</h2>
 
@@ -321,7 +598,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="ga017cdc43bcf6ac462143e5c2c02e4b41" name="ga017cdc43bcf6ac462143e5c2c02e4b41"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ga017cdc43bcf6ac462143e5c2c02e4b41">&#9670;&#160;</a></span>SelfTests_DAC()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#ga017cdc43bcf6ac462143e5c2c02e4b41">&#9670;&#160;</a></span>SelfTests_DAC() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -358,6 +635,62 @@ Functions</h2></td></tr>
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
 </dd></dl>
 <dl class="section note"><dt>Note</dt><dd>Applicable only to PSOC 61 Programmable Line and PSOC 62 Performance Line devices. </dd></dl>
+
+</div>
+</div>
+<a id="ga0c8bfddb4e35d640a3d8215553de3686" name="ga0c8bfddb4e35d640a3d8215553de3686"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga0c8bfddb4e35d640a3d8215553de3686">&#9670;&#160;</a></span>SelfTests_DAC() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t SelfTests_DAC </td>
+          <td>(</td>
+          <td class="paramtype">uint8_t</td>          <td class="paramname"><span class="paramname"><em>dac_idx</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>expected_res</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>accuracy</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>measured</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const cy_stc_autanalog_t *</td>          <td class="paramname"><span class="paramname"><em>user_setup</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Performs the LPPASS DAC test and verifies if the measured result is in the accuracy range. </p>
+<p>The selected DAC drives the SAR ADC MUX channel of the same index (DAC0 - MUX0, DAC1 - MUX1) through the LPPASS Autonomous Analog block. The DAC code is read back and the SAR result of the DAC output is compared against the same code.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">dac_idx</td><td>The DAC under test: 0 .. <a class="el" href="group__group__analog__macros.html#gaf8528dd20131cb4ab3d1d3b5a3ab4a3d">SELFTEST_AUTANALOG_DAC_NUM</a> - 1. </td></tr>
+    <tr><td class="paramname">expected_res</td><td>The DAC code to write and the expected SAR result in counts (12-bit, 0..4095). </td></tr>
+    <tr><td class="paramname">accuracy</td><td>Accuracy in counts (<a class="el" href="group__group__analog__macros.html#gab8dd56c44eeed3d920dad9bb91ce7351">ANALOG_ADC_ACCURACY</a>). </td></tr>
+    <tr><td class="paramname">measured</td><td>Receives the measured counts. Negative if no result was obtained: -1 not run, -2 the block did not power down (before loading the test configuration or before restoring <code class="param">user_setup</code>), -3 configuration load failed, -4 DAC read-back mismatch, -5 Autonomous Controller did not reach the DAC state or did not stop, -6 no new conversion result within the timeout, -7 the user configuration could not be restored. May be NULL. </td></tr>
+    <tr><td class="paramname">user_setup</td><td>The application Autonomous Analog configuration (for example the generated autonomous_analog_init) that is re-applied after the test. NULL leaves the block disabled. When provided, the block must be enabled at the call, because its interrupt masks are read.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed and the user configuration was restored <br  />
+ <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed, the test could not be run, the block did not power down (it is then left disabled and <code class="param">user_setup</code> is not applied), or the user configuration could not be restored <br  />
+ <a class="el" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> (9) - <code class="param">dac_idx</code> is out of range; the block is not touched and <code class="param">measured</code> is set to -1 <br  />
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>The test is intrusive. It stops and clears the whole Autonomous Analog block and loads its own configuration, so the application must stop using the block (including its interrupts, DMA and outputs) before the call. On return the block is disabled and, if <code class="param">user_setup</code> is not NULL, re-initialized with it and its block and FIFO interrupt masks are restored. Anything that is neither in <code class="param">user_setup</code> nor an interrupt mask (start of the Autonomous Controller) has to be re-applied by the application.</dd>
+<dd>
+Applicable only to devices with the LPPASS Autonomous Analog block (for example PSOC Edge E84). </dd></dl>
 
 </div>
 </div>

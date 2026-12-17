@@ -105,9 +105,8 @@ Macros</h2></td></tr>
 <tr class="memitem:ga38351548f9f04490d0452e322bd122f1" id="r_ga38351548f9f04490d0452e322bd122f1"><td class="memItemLeft" align="right" valign="top"><a id="ga38351548f9f04490d0452e322bd122f1" name="ga38351548f9f04490d0452e322bd122f1"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>SELFTEST_CLB_DICO_PATH</b>&#160;&#160;&#160;(0x04U)</td></tr>
 <tr class="memdesc:ga38351548f9f04490d0452e322bd122f1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run Test C: DICO phase-switching autonomy (timer-driven PS interrupt). <br /></td></tr>
-<tr class="memitem:ga2963c1214ac36c145fb5a2a356940ebd" id="r_ga2963c1214ac36c145fb5a2a356940ebd"><td class="memItemLeft" align="right" valign="top"><a id="ga2963c1214ac36c145fb5a2a356940ebd" name="ga2963c1214ac36c145fb5a2a356940ebd"></a>
-#define&#160;</td><td class="memItemRight" valign="bottom"><b>SELFTEST_CLB_DICO_IL</b>&#160;&#160;&#160;(0x08U)</td></tr>
-<tr class="memdesc:ga2963c1214ac36c145fb5a2a356940ebd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run Test D: DICO IL data path via ADC test-mode injection + AFLT[0] + DICO IL_ACCU. <br /></td></tr>
+<tr class="memitem:ga2963c1214ac36c145fb5a2a356940ebd" id="r_ga2963c1214ac36c145fb5a2a356940ebd"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga2963c1214ac36c145fb5a2a356940ebd">SELFTEST_CLB_DICO_IL</a>&#160;&#160;&#160;(0x08U)</td></tr>
+<tr class="memdesc:ga2963c1214ac36c145fb5a2a356940ebd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run Test D: DICO IL data path via ADC test-mode injection + AFLT[0] + DICO IL_ACCU.  <br /></td></tr>
 <tr class="memitem:gaf4a3432968493d2f0a8d69a23bd44548" id="r_gaf4a3432968493d2f0a8d69a23bd44548"><td class="memItemLeft" align="right" valign="top"><a id="gaf4a3432968493d2f0a8d69a23bd44548" name="gaf4a3432968493d2f0a8d69a23bd44548"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>SELFTEST_CLB_DICO_LIMIT</b>&#160;&#160;&#160;(0x10U)</td></tr>
 <tr class="memdesc:gaf4a3432968493d2f0a8d69a23bd44548"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run Test E: DICO limit/threshold detection (INCORR_SETTING + MAX_ON_REACHED). <br /></td></tr>
@@ -116,8 +115,26 @@ Macros</h2></td></tr>
 <tr class="memdesc:ga0c0f19a34c4bbbe5858da98290a60683"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run Test F: MACO sequencer functional test (start, sector transition, kill path). <br /></td></tr>
 <tr class="memitem:ga2a6821045624105442e28e900178769f" id="r_ga2a6821045624105442e28e900178769f"><td class="memItemLeft" align="right" valign="top"><a id="ga2a6821045624105442e28e900178769f" name="ga2a6821045624105442e28e900178769f"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>SELFTEST_CLB_ALL</b>&#160;&#160;&#160;(0x3FU)</td></tr>
-<tr class="memdesc:ga2a6821045624105442e28e900178769f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run all six sub-tests (A + B + C + D + E + F). <br /></td></tr>
+<tr class="memdesc:ga2a6821045624105442e28e900178769f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Run all sub-tests (A + B + C + D + E + F; A + B + C + E + F on PPCA CPU cores). <br /></td></tr>
 </table>
+<a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
+<a id="ga2963c1214ac36c145fb5a2a356940ebd" name="ga2963c1214ac36c145fb5a2a356940ebd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga2963c1214ac36c145fb5a2a356940ebd">&#9670;&#160;</a></span>SELFTEST_CLB_DICO_IL</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define SELFTEST_CLB_DICO_IL&#160;&#160;&#160;(0x08U)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Run Test D: DICO IL data path via ADC test-mode injection + AFLT[0] + DICO IL_ACCU. </p>
+<p>Not available on PPCA CPU cores (the ADC must be initialized on the Main core). </p>
+
+</div>
+</div>
 </div><!-- contents -->
 </div><!-- doc-content -->
 <div id="page-nav" class="page-nav-panel">

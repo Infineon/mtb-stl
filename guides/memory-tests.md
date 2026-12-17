@@ -27,6 +27,28 @@ if (ERROR_STATUS == status)
 }
 ```
 
+### SRAM test on PSOC™ Edge E84 memories
+
+On PSOC™ Edge E84 devices, `SelfTest_SRAM()` tests the CM55 instruction TCM (I-TCM), the CM55 data TCM (D-TCM), and the System SRAM shared memory (SoCMem). There are no dedicated APIs for these memories: pass the address range of the memory to `SelfTest_SRAM()`, using the addresses of the core that runs the test.
+
+The test is destructive for all three memories, so the following restrictions apply:
+
+- Disable interrupts for the duration of the call, as in the example above, and make sure no DMA transfer reads or writes the tested region while the test runs.
+- The tested region must not overlap the stack, the code that is running, or the backup buffer. In particular, do not run the test from the I-TCM region that it tests: if the application places code in I-TCM, the code of `SelfTest_SRAM()` and of the functions it calls must be located outside the tested range.
+
+The memories differ in the following way:
+
+| Memory | Access | Data cache |
+|--------|--------|------------|
+| I-TCM | Private to the CM55 core | Not cached |
+| D-TCM | Private to the CM55 core | Not cached |
+| SoCMem | Shared with other bus masters | Cacheable for the CM55 core |
+
+I-TCM and D-TCM belong to the CM55 core and are not shared with other CPUs, so run the test on the CM55 core. They have no ECC.
+
+SoCMem is shared, so no other bus master may access the tested region during the test. When the CM55 core tests SoCMem, disable its data cache during the test, or configure the region as non-cacheable. Otherwise, reads and writes go through the cache and the test does not check the memory cells. For example, call `SCB_DisableDCache()` before the test and `SCB_EnableDCache()` after it.
+
+
 ## SRAM March test (stack-free)
 
 These March C- or March X tests use assembly-based stack-free execution, enabling safe testing of both variable RAM and stack regions. The tests are non-destructive: original data is backed up and restored automatically.
@@ -105,7 +127,7 @@ In the example below, `STACK_TEST_TOP_ADDR` identifies the active stack top and 
 
 `STACK_ALT_BASE` must satisfy three requirements: the region must be reserved exclusively for this test and not overlap any live stack or variable data; it must be at least `STACK_TEST_SIZE` bytes; and the address must be naturally aligned to the stack-pointer alignment required by the target ABI (typically 8 bytes on Cortex-M). The test runs with interrupts disabled, so call it from a startup or maintenance context where the bounded interrupt-off period is acceptable.
 
-On ARMv8-M Mainline devices (Cortex-M33, including PSOC™ Control C3), the toolchain startup sets `MSPLIM` to `__StackLimit`. `SelfTest_SRAM_Stack()` switches `SP` to `altStackBase`, which is outside the stack region, so the CPU would fault unless `MSPLIM` is cleared first. The example wraps these calls in `#if defined(__ARM_ARCH_8M_MAIN__)`, which evaluates to false on PSoC™ 4, PSoC™ 6, XMC5000, and XMC7000 where the register does not exist.
+On ARMv8-M Mainline devices (Cortex-M33, including PSOC™ Control C3), the toolchain startup sets `MSPLIM` to `__StackLimit`. `SelfTest_SRAM_Stack()` switches `SP` to `altStackBase`, which is outside the stack region, so the CPU would fault unless `MSPLIM` is cleared first. The example wraps these calls in `#if defined(__ARM_ARCH_8M_MAIN__)`, which evaluates to false on PSOC™ 4, PSOC™ 6, XMC5000, and XMC7000 where the register does not exist.
 
 The following is an example of a self-test for the active stack region:
 
@@ -165,9 +187,43 @@ SelfTests_Init_Stack_Range(STACK_RANGE_BASE_ADDR,
                            STACK_RANGE_PATTERN_SIZE);
 ```
 
+## CRC-32 algorithm
+
+`SelfTests_CRC32()`, `SelfTests_CRC32_ACC()` and `SelfTests_CRC32_Byte()` use a table-driven 32-bit CRC with the following parameters:
+
+| Parameter | Value |
+|-----------|-------|
+| Width | 32 |
+| Polynomial (as used in the MSB-first table) | `0xEDB88320` |
+| Initial value | `0xFFFFFFFF` (`CRC32_INIT_VALUE`) |
+| Input reflected | No (MSB-first) |
+| Output reflected | No |
+| Final XOR | `0x00000000` |
+| Check value (CRC of ASCII `"123456789"`) | `0x8B120840` |
+
+This algorithm is not one of the standard CRC-32 presets (for example, CRC-32/ISO-HDLC or CRC-32/MPEG-2). Calculate the reference value with the parameters above and verify the tool with the check value. For any non-empty input, the 5 least significant bits of the result are always 0. All single-bit errors in the checked range are detected.
+
+The same CRC is used by the Flash test in CRC32 mode, the RRAM test in `RRAM_TEST_CRC32` mode, the Startup Configuration Registers test in `CFG_REGS_CRC_MODE`, and the external memory CRC check.
+
+The following Python function calculates the same CRC on the host:
+
+```python
+def stl_crc32(data: bytes, crc: int = 0xFFFFFFFF) -> int:
+    for byte in data:
+        crc ^= byte << 24
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0xEDB88320) if (crc & 0x80000000) else (crc << 1)
+            crc &= 0xFFFFFFFF
+    return crc
+
+assert stl_crc32(b"123456789") == 0x8B120840
+```
+
 ## Flash integrity test
 
 For CRC32 or Fletcher64 Flash integrity checks, call `SelfTest_Flash_init()` once before entering the test loop.
+
+In CRC32 mode, the checksum is the CRC described in the "CRC-32 algorithm" section above. Calculate the reference value with these parameters.
 
 ### Linker script requirement
 
@@ -198,7 +254,162 @@ if (ERROR_STATUS == status)
 }
 ```
 
+## RRAM integrity test
+
+The RRAM self-test validates a defined region using the running checksum API. The example below defines `RRAM_SECTION_START` and `RRAM_SECTION_SIZE` for the selected region; you can also pass dynamic values as long as they are valid.
+
+The selected range must be block-aligned and valid, with `startAddress < endAddress` and both addresses aligned to `CY_RRAM_BLOCK_SIZE_BYTES`. `SelfTest_RRAM_Init()` returns `ERROR_BAD_PARAM` for invalid ranges.
+
+The test reads every block twice: the RRAM controller checks the ECC of the block, and the CPU then reads the block at the given address. The core that executes the test must therefore have read access to the range: pass the alias that matches the security state of the core (for example, `0x32xxxxxx` on the secure CM33, `0x22xxxxxx` on the non-secure CM33), and use a region that the MPC configuration assigns to that core. The test accesses the RRAM controller through `STL_RRAM_RRAMC`, the non-secure alias of `RRAMC0` by default, which matches the default PPC configuration of the BSP; define it as `RRAMC0` if the RRAMC regions of the PPC are configured as secure.
+
+`SelfTest_RRAM_Checksum()` returns `PASS_STILL_TESTING_STATUS` until the final block is processed. Once the configured end address is reached, if the user calls `SelfTest_RRAM_Checksum()` again, the implementation automatically restarts from the original start address and reuses the same test state for the next pass. This restart behavior enables repeated or periodic validation of the same RRAM region without calling `SelfTest_RRAM_Init()` again. After `ERROR_STATUS` (checksum mismatch or a block with an uncorrectable ECC error), the next call also starts a new pass.
+
+The RRAM lock is shared by all RRAM users, for example, another CPU that writes RRAM. When the lock is not available within `STL_RRAM_LOCK_TIMEOUT_US` attempts, `SelfTest_RRAM_Checksum()` returns `MTB_STL_ERROR_TIMEOUT` and keeps its position: the next call reads the same block again. This is not a memory failure. Use a small number of blocks per call, and limit the number of consecutive timeouts in the application. The same status is returned when the RRAM controller stays busy after the lock was taken, so a series of consecutive timeouts can mean a hardware failure of the RRAM.
+
+In `RRAM_TEST_CRC32` mode (default), the checksum is the CRC described in the "CRC-32 algorithm" section above. Calculate the expected value with these parameters.
+
+```c
+uint8_t status = OK_STATUS;
+uint32_t end = RRAM_SECTION_START + RRAM_SECTION_SIZE;
+uint32_t timeouts = 0U;
+
+/* Expected value of the range, calculated at build time (see "Expected value of the RRAM range") */
+#if (RRAM_TEST_MODE == RRAM_TEST_FLETCHER64)
+static const uint64_t final_checksum = 0xa720982f88786898ULL;
+#else
+static const uint64_t final_checksum = 0x3d4e6500ULL;
+#endif
+
+status = SelfTest_RRAM_Init(RRAM_SECTION_START, end, final_checksum);
+if (OK_STATUS != status)
+{
+    /* Handle invalid RRAM range configuration */
+    return status;
+}
+
+/* Check a few blocks per call, so that the other users of the RRAM are not held back */
+do
+{
+    status = SelfTest_RRAM_Checksum(16U);
+    if (MTB_STL_ERROR_TIMEOUT == status)
+    {
+        /* Another RRAM user holds the RRAM lock; the next call continues with the same block */
+        timeouts++;
+    }
+    else
+    {
+        timeouts = 0U;
+    }
+} while (((PASS_STILL_TESTING_STATUS == status) || (MTB_STL_ERROR_TIMEOUT == status)) &&
+         (timeouts < 100U));
+
+if (PASS_COMPLETE_STATUS == status)
+{
+    /* The range is intact. The next call starts a new pass over the same range. */
+}
+else if (ERROR_STATUS == status)
+{
+    /* Handle RRAM integrity failure: checksum mismatch or uncorrectable ECC error */
+}
+else if (MTB_STL_ERROR_TIMEOUT == status)
+{
+    /* The RRAM lock or the RRAM stayed busy; apply the policy of the application */
+}
+else
+{
+    /* ERROR_BAD_PARAM: the test is not initialized or the RRAM driver reported an error */
+}
+```
+
+### Expected value of the RRAM range
+
+Calculate the expected value at build time over the bytes that are programmed into the range, and program it together with the application. The test compares it with the checksum that it calculates at run time. Use the algorithm described in the "CRC-32 algorithm" section above, or Fletcher-64 if `RRAM_TEST_MODE` selects it.
+
+- Calculate the value over the whole range `[startAddress, endAddress)`. Erased RRAM reads `0x00`: use `0x00` for every byte of the range that the hex files do not program, for example the alignment padding at the end of a section.
+- Exclude from the range everything that changes after programming: application data in RRAM, areas written by a bootloader (for example, the image trailer or swap status), and the OTP blocks of the RRAM ECC injection test.
+- After a firmware update that changes the range, program the matching expected value with it.
+
+On PSOC™ Edge, the secure image is signed after the build. Signing adds the image header and trailer but does not move the payload. Where the data and the expected value are placed determines whether the image signature also protects them:
+
+| Checked range | Expected value | Calculated | Typical use |
+|---------------|----------------|------------|-------------|
+| Data in RRAM outside the signed image, in its own hex file that is merged with the signed image | Constant in the signed image | Post-build step, before signing | Image in external memory, constant data in RRAM |
+| Section of a signed image that runs from RRAM | Constant in the same image, outside the range | Post-build step, before signing | Image in RRAM. The range must not contain the image header, the trailer, or the expected value |
+| The complete signed image in RRAM, including the header and trailer | In RRAM outside the image | After signing | Check of a complete image, for example a bootloader in RRAM |
+| Data in RRAM | In RRAM or in an unsigned image | Any time | No protection of the values by a signature is required |
+
+The image signature is verified only at boot, and only when boot-time verification is enabled by the Extended Boot policy or by a bootloader. The run-time test is required independently of the signature: it detects changes of the memory after boot.
+
+On a multi-core device, each core can test the ranges that it can read: pass the alias that matches the core (for example, `0x32xxxxxx` on the secure CM33, `0x22xxxxxx` on the non-secure CM33, `0x02xxxxxx` on CM55), and use a region that the MPC configuration assigns to that core. The cores share the RRAM lock: while another core writes RRAM, expect `MTB_STL_ERROR_TIMEOUT` and call the test again.
+
+## External memory CRC (PSOC™ Edge)
+
+On PSOC™ Edge E84, the STL does not provide a dedicated self-test for the external flash connected through SMIF. To check the integrity of the external flash content, calculate a CRC over an address range with `SelfTests_CRC32()` or `SelfTests_CRC32_ACC()` and compare it with a reference value calculated at development time. The CRC is described in the "CRC-32 algorithm" section above.
+
+The application owns the complete check:
+
+- The application calculates the reference CRC at development time, for example, as a post-build step, and stores it outside the checked range.
+- The application selects the range, how often to run the check, and the reaction to a mismatch.
+
+### Usage
+
+`SelfTests_CRC32()` calculates the CRC of a range in one call. `SelfTests_CRC32_ACC()` continues a running CRC, so a large range can be checked in chunks, for example, one chunk per main loop pass. Start with `CRC32_INIT_VALUE` and pass the returned value to the next call; the final result is the same as one `SelfTests_CRC32()` call over the whole range.
+
+The following example checks a range in chunks of 4 KB:
+
+```c
+#define EXT_FLASH_CRC_CHUNK_SIZE    (4096UL)
+
+/* Call periodically with the same range. Returns PASS_STILL_TESTING_STATUS until the whole range
+ * is checked, then PASS_COMPLETE_STATUS or ERROR_STATUS, and starts the next pass on the next call.
+ * Returns ERROR_BAD_PARAM and restarts the pass for an empty range or a range shorter than
+ * the part already checked. */
+uint8_t app_ext_flash_crc_step(uint32_t start, uint32_t size, uint32_t reference)
+{
+    static uint32_t offset = 0UL;
+    static uint32_t crc = CRC32_INIT_VALUE;
+    uint8_t status = PASS_STILL_TESTING_STATUS;
+
+    if ((size == 0UL) || (offset >= size))
+    {
+        offset = 0UL;
+        crc = CRC32_INIT_VALUE;
+        status = ERROR_BAD_PARAM;
+    }
+    else
+    {
+        uint32_t chunk = size - offset;
+
+        if (chunk > EXT_FLASH_CRC_CHUNK_SIZE)
+        {
+            chunk = EXT_FLASH_CRC_CHUNK_SIZE;
+        }
+
+        crc = SelfTests_CRC32_ACC(crc, start + offset, chunk);
+        offset += chunk;
+
+        if (offset >= size)
+        {
+            status = (crc == reference) ? PASS_COMPLETE_STATUS : ERROR_STATUS;
+            offset = 0UL;
+            crc = CRC32_INIT_VALUE;
+        }
+    }
+
+    return status;
+}
+```
+
+### Limitations
+
+- The functions do not check the address range. The range must be mapped and readable by the calling core, and its security attributes must allow access from the calling security domain; otherwise, a bus fault occurs.
+- The CRC is calculated byte by byte, so the execution time grows linearly with the range size. Use `SelfTests_CRC32_ACC()` in chunks to limit the execution time per call.
+- The external flash must be memory-mapped (SMIF in XIP mode). The application configures SMIF and XIP before the check.
+- If the range is cached, make sure that the CRC reads the flash content and not stale cache lines, for example, read through a non-cacheable address alias or invalidate the cache for the range before the check.
+
 ## ECC tests
+
+The ECC self-tests are not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices. Run them on the Main core.
 
 ### Flash ECC test
 
@@ -514,6 +725,130 @@ The sequence is destructive and intended only for a controlled diagnostic:
 (void)SelfTest_ECC_Ram_Provoke(RAMC0,
                                (uint32_t)&ecc_ram_app_managed_test_word,
                                STL_ECC_RAM_INJECT_NON_CORRECTABLE);
+```
+
+### RRAM ECC monitoring (PSOC™ Edge)
+
+Available on PSOC™ Edge E84 (RRAM controller IP version 1). The test reads a range of the RRAM block by block and reports the ECC status of every 16-byte block: corrected errors (1, 2 or 3 bits), uncorrectable errors and ECC address mismatch errors. It does not compare data, does not write and does not provoke any error. It is a separate test from the RRAM integrity test above and can be used together with it.
+
+An ordinary read does not show a corrected error, and an uncorrectable block or an address mismatch ends in a bus fault of the read. The test therefore reads each block with the indirect sequence of the RRAM controller without starting the write, and takes the ECC status flags of that internal read while it holds the RRAM lock. Uncorrectable errors and address mismatches are reported in the state of the scan and no bus fault occurs.
+
+The range must be 16-byte aligned (`CY_RRAM_BLOCK_SIZE_BYTES`), `startAddress` must be lower than `endAddress`, and the whole range must lie in the MAIN region or in the General OTP region. `SelfTest_RRAM_Ecc_Scan()` returns `ERROR_BAD_PARAM` otherwise. The addresses are the ones the executing core uses to access the RRAM, so the range must be accessible to that core.
+
+Use the API like `SelfTest_SRAM_March_Runtime()`: the application owns the state of the scan (`stl_rram_ecc_state_t`), initializes it to zero once and passes it with the range to every call of `SelfTest_RRAM_Ecc_Scan()`. The state holds the position and the findings, so the module has no state of its own, and several ranges can be scanned independently with one state each. Keep the range and the state unchanged between the calls of one scan, and do not write to the state. A call after the last block of a pass starts the next pass and clears the counters of the state, so copy the findings of a pass before that call.
+
+| Return value of `SelfTest_RRAM_Ecc_Scan()` | Meaning |
+| --- | --- |
+| `PASS_STILL_TESTING_STATUS` | The pass is not finished and no faulty block was found so far |
+| `PASS_COMPLETE_STATUS` | The whole range was read without an uncorrectable error or an address mismatch. Corrected errors may be in the state |
+| `ERROR_STATUS` | A block with an uncorrectable error or an address mismatch was found in this call, or in an earlier call of the pass that this call finished. `firstFaultyAddress` of the state is the first such block. The scan continues after that block |
+| `MTB_STL_ERROR_TIMEOUT` | The RRAM lock was not available after `STL_RRAM_ECC_LOCK_TIMEOUT_US` attempts, or the RRAM did not become idle. The position is kept and the next call reads the same block again. This is not an ECC failure. A series of consecutive timeouts can mean a hardware failure of the RRAM |
+| `ERROR_BAD_PARAM` | The state is a null pointer, the number of blocks is 0, the range is misaligned, empty or not in a supported region, or the position in the state does not belong to the range |
+
+Corrected errors (`corrected1Bit`, `corrected2Bit`, `corrected3Bit` of `stl_rram_ecc_state_t`) do not change the return value; the application decides what to do with them.
+
+The RRAM lock is shared with every other user of the RRAM, for example another core that writes the RRAM. A write holds the lock for its whole duration (a write of 4 KB held it for about 15 ms on PSOC™ Edge E84). The module makes at most `STL_RRAM_ECC_LOCK_TIMEOUT_US` attempts (default 1000, about 1.5 ms on PSOC™ Edge E84) to take the lock, and then returns `MTB_STL_ERROR_TIMEOUT` and keeps its position. A larger value does not cover more blocks, because the module reads a block whenever the lock is free; it only blocks the caller for longer. Read a small number of blocks per call so that the writers of other cores are not held back. A block that returns `MTB_STL_ERROR_TIMEOUT` is not checked, so the application should limit the number of consecutive `MTB_STL_ERROR_TIMEOUT` results and treat a longer series as a failure of the test coverage.
+
+The module reaches the RRAM controller through `STL_RRAM_ECC_RRAMC`. By default it is the non-secure alias of `RRAMC0`, which is the one to use from the secure and from the non-secure world when the RRAMC regions of the PPC are non-secure (the default BSP configuration). If the RRAMC regions are configured as secure, define `STL_RRAM_ECC_RRAMC` as `RRAMC0` of the secure device header.
+
+The monitoring range must not contain the OTP blocks of the RRAM ECC injection test described below: the 4-bit block is uncorrectable by design.
+
+The following is an example of the RRAM ECC monitoring:
+
+```c
+uint8_t status = OK_STATUS;
+stl_rram_ecc_state_t state = { 0 };
+
+/* Select the 16-byte aligned range to monitor: a part of the MAIN region or of the General OTP.
+ * The state of the scan is zero before the first call and belongs to the application. */
+const uint32_t startAddress = RRAM_SECTION_START;
+const uint32_t endAddress = RRAM_SECTION_START + RRAM_SECTION_SIZE;
+
+/* Read a few blocks per call, so that the other users of the RRAM are not held back. */
+do
+{
+    status = SelfTest_RRAM_Ecc_Scan(startAddress, endAddress, &state, 16U);
+} while (PASS_STILL_TESTING_STATUS == status);
+
+if (PASS_COMPLETE_STATUS == status)
+{
+    /* No uncorrectable block. state.corrected1Bit, corrected2Bit and corrected3Bit count the
+     * blocks in which the ECC corrected 1, 2 or 3 bits; apply the policy of the application. */
+}
+else if (MTB_STL_ERROR_TIMEOUT == status)
+{
+    /* The RRAM lock was busy for STL_RRAM_ECC_LOCK_TIMEOUT_US. This is not an ECC failure; call
+     * SelfTest_RRAM_Ecc_Scan() again later with the same state, it continues with the same block. */
+}
+else if (ERROR_BAD_PARAM == status)
+{
+    /* Invalid range or state */
+}
+else
+{
+    /* Uncorrectable error or ECC address mismatch: state.firstFaultyAddress is the first block. */
+}
+```
+
+### RRAM ECC injection test (PSOC™ Edge)
+
+Available on PSOC™ Edge E84 (RRAM controller IP version 1). `SelfTest_ECC_RRAM()` checks that the RRAM ECC corrects 1, 2 and 3 bit errors and detects a 4 bit error. The RRAM cannot be written with a wrong ECC code directly, so the test uses blocks of the General OTP that hold known errors: a pattern with N set bits is written to an OTP block, and the block is then overwritten with zeros. OTP bits can only be set, so the cells keep the pattern while the ECC code belongs to zero data, and a read of the block corrects the data to zero and reports N wrong bits.
+
+**The preparation of the blocks is irreversible and uses 80 bytes of the General OTP for the life of the device.** The application selects the region and must make sure that no other function uses its blocks. The test never writes if `allowPrepare` is `false`; call it once with `true`, for example in production, and with `false` afterwards.
+
+The region is five consecutive 16-byte blocks of the General OTP, starting at the address passed to the function:
+
+| Block | Content | Expected read result |
+| --- | --- | --- |
+| 0 | Marker (a fixed signature) that is written last, after the four blocks passed their check | Normal data; a bit that the ECC corrected does not matter as long as the block reads as the marker |
+| 1 | 1 wrong bit | 1-bit error flag, the read returns zero data |
+| 2 | 2 wrong bits | 2-bit error flag, the read returns zero data |
+| 3 | 3 wrong bits | 3-bit error flag, the read returns zero data |
+| 4 | 4 wrong bits | 4-bit (uncorrectable) error flag, the read of the data returns `CY_RRAM_ECC_FAIL` |
+
+The first call on a region that was never prepared and has `allowPrepare` set to `true` reads the region, writes the error patterns, reads and checks the blocks again and writes the marker. Every later call only reads and checks the region. Once the marker exists, a block that does not show its error is always reported as `ERROR_STATUS`, and nothing is written, so a failure of the ECC cannot be mistaken for a region that was never prepared. A region that was prepared before the marker existed passes without it, and gets the marker on a call with `allowPrepare` set to `true`.
+
+| Return value of `SelfTest_ECC_RRAM()` | Meaning |
+| --- | --- |
+| `OK_STATUS` | All four blocks gave the expected result, including the case that they were prepared in this call |
+| `ERROR_STATUS` | The ECC flags or the read result of a block do not match the prepared error, a block of a region with a marker is not prepared, or the marker block has an uncorrectable error or an address mismatch. This is the only return value that reports an ECC failure |
+| `ERROR_INCORRECT_USAGE_STATUS` | The region is not prepared and `allowPrepare` is `false`. Nothing was written |
+| `ERROR_BAD_PARAM` | The address is not 16-byte aligned, or the five blocks are not inside the General OTP |
+| `MTB_STL_ERROR_TIMEOUT` | The RRAM lock or the RRAM was not available in time (see `STL_RRAM_ECC_LOCK_TIMEOUT_US`). Call again later; a series of consecutive timeouts can mean a hardware failure of the RRAM |
+| `ERROR_RRAM_OTP_NOT_USABLE` | A block holds other data without ECC flags, the marker block holds other data or zero data with a corrected error (a block with an injected error of another region), or the preparation or marker write failed. Nothing is written into a region with other data. Select another region |
+
+Only `ERROR_STATUS` means that the ECC does not behave as expected; the other results must not be reported as an ECC failure.
+
+The test injects errors only into the General OTP. It does not provoke an ECC address mismatch and does not inject errors into the MAIN region. Every read of a faulty block increments the counters of the `NVM_ECCLOG` register, which only a reset clears; if the application configures low `NVM_ECCLOGIR` thresholds, the test can raise an ECC fault. Exclude the region from the RRAM integrity test and from the RRAM ECC monitoring.
+
+The following is an example of the RRAM ECC injection test; it never writes to the OTP:
+
+```c
+/* Five consecutive blocks of the General OTP that the application reserves only for this test:
+ * the marker block and the blocks with 1, 2, 3 and 4 wrong bits. The first block is chosen by
+ * the application; the General OTP of PSOC Edge E84 has 352 blocks of 16 bytes. */
+const uint32_t firstBlock = 347UL;
+uint32_t otpRegion = CY_RRAM_GENERAL_OTP_MMIO_NS_START_ADDRESS + (firstBlock * CY_RRAM_BLOCK_SIZE_BYTES);
+
+/* allowPrepare = false: the call never writes. Call it once with true (for example in production)
+ * to prepare the region; that permanently uses 80 bytes of the OTP. */
+uint8_t status = SelfTest_ECC_RRAM(otpRegion, false);
+
+if (OK_STATUS == status)
+{
+    /* The ECC corrected 1, 2 and 3 bit errors and detected the 4 bit error */
+}
+else if (ERROR_STATUS == status)
+{
+    /* The ECC does not behave as expected: handle the ECC failure */
+}
+else
+{
+    /* ERROR_INCORRECT_USAGE_STATUS: the region is not prepared yet
+     * ERROR_RRAM_OTP_NOT_USABLE: the region holds other data or cannot be written
+     * MTB_STL_ERROR_TIMEOUT: the RRAM lock was busy, try again later
+     * None of them is an ECC failure. */
+}
 ```
 
 ## ARM core MPU test

@@ -96,7 +96,7 @@ $(function(){initNavTree('group__group__cpu__instructions__functions.html','',''
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ga29b8ea5202235d8ccf1fcf5cc9738890" id="r_ga29b8ea5202235d8ccf1fcf5cc9738890"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga29b8ea5202235d8ccf1fcf5cc9738890">SelfTest_CPU_Instructions</a> (void)</td></tr>
-<tr class="memdesc:ga29b8ea5202235d8ccf1fcf5cc9738890"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function performs the checkerboard test for all CPU instructions.  <br /></td></tr>
+<tr class="memdesc:ga29b8ea5202235d8ccf1fcf5cc9738890"><td class="mdescLeft">&#160;</td><td class="mdescRight">This function dispatches to the toolchain-specific self-test, which checks representative arithmetic, logical, shift, compare, and bit-manipulation instructions, including condition flags.  <br /></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ga29b8ea5202235d8ccf1fcf5cc9738890" name="ga29b8ea5202235d8ccf1fcf5cc9738890"></a>
@@ -114,7 +114,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>This function performs the checkerboard test for all CPU instructions. </p>
+<p>This function dispatches to the toolchain-specific self-test, which checks representative arithmetic, logical, shift, compare, and bit-manipulation instructions, including condition flags. </p>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> (0) - Test passed <br  />
  <a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  </dd></dl>

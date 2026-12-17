@@ -70,6 +70,36 @@
  * \{
  */
 
+#if defined(CY_IP_MXS22SRSS)
+/*******************************************************************************
+* Function Name: SelfTest_Clock
+****************************************************************************//**
+*
+* Performs Clock test and verifies if the measured clock frequency is in the accuracy range.
+*
+*
+* \param base
+* The pointer to a TCPWM instance <br>
+* \param cntNum
+* The Counter instance number in the selected TCPWM
+* \param sourceClock
+* Number of the sourse high frequency clock that feeds used TCPWM
+*
+* \note
+* Use a TCPWM counter dedicated to the clock self-test. The test programs the
+* selected counter period/counter value and depends on \ref SelfTest_Clock_ISR_TIMER
+* being installed for the counter terminal-count interrupt.
+*
+* \return
+*  \ref ERROR_STATUS (1) - Test failed <br>
+*  \ref PASS_STILL_TESTING_STATUS (2) - Still testing <br>
+*  \ref PASS_COMPLETE_STATUS (3) - Test completed <br>
+*  \ref ERROR_INCORRECT_USAGE_STATUS (4) - Incorrect usage <br>
+*  \ref ERROR_BAD_PARAM (9) - Incorrect divider (too small) <br>
+*
+*******************************************************************************/
+uint8_t SelfTest_Clock(TCPWM_Type* base, uint32_t cntNum, uint32_t sourceClock);
+#else
 /*******************************************************************************
 * Function Name: SelfTest_Clock
 ****************************************************************************//**
@@ -95,6 +125,7 @@
 *
 *******************************************************************************/
 uint8_t SelfTest_Clock(TCPWM_Type* base, uint32_t cntNum);
+#endif /* defined(SELFTEST_PSE8X_FAMILY) */
 
 /*******************************************************************************
 * Function Name: SelfTest_Clock_ISR_TIMER
@@ -172,7 +203,7 @@ void SelfTest_Clock_ISR_TIMER(void);
 /** \endcond */
 
 #elif (defined(SELFTEST_PSOC6_FAMILY) || defined(SELFTEST_XMC7X_FAMILY) || \
-    defined(SELFTEST_PSC3_FAMILY))
+    defined(SELFTEST_PSC3_FAMILY) || defined(SELFTEST_PSE8X_FAMILY))
 
 /** Lower possible clock count for PSOC 61 Programmable Line, PSOC 62
  * Performance Line, PSOC Control C3, and XMC7000 devices.

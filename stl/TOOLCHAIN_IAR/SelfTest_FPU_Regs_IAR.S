@@ -1,6 +1,7 @@
 /*******************************************************************************
 * File Name: SelfTest_FPU_Regs_IAR.s
-* Version 1.0.0
+*
+* Version: 1.0
 *
 * Description: This file contains functions to perform FPU register self test.
 *

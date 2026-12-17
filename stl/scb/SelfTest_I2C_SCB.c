@@ -57,11 +57,48 @@ static uint8_t SelfTest_I2C_SCB_Read(CySCB_Type* master_base,
 
 static cy_stc_scb_i2c_master_xfer_config_t stlScbI2c_masterTransferCfg =
 {
-    .slaveAddress = I2C_SLAVE_ADDR,
+    .slaveAddress = 0x08u,
     .buffer       = NULL,
     .bufferSize   = 0U,
     .xferPending  = false
 };
+
+/* MasterAbortWrite/Read() cannot cancel a START that never began; only an SCB reset releases the master. */
+static void SelfTest_I2C_SCB_ResetMaster(CySCB_Type* master_base,
+                                         cy_stc_scb_i2c_context_t* master_context)
+{
+    Cy_SCB_I2C_Disable(master_base, master_context);
+    /* The PSoC 4 PDL takes the context in Cy_SCB_I2C_Enable(), other PDLs do not. */
+    #if (defined(SELFTEST_PSOC4_FAMILY) || defined(CY_IP_M0S8SCB))
+    Cy_SCB_I2C_Enable(master_base, master_context);
+    #else
+    Cy_SCB_I2C_Enable(master_base);
+    #endif
+}
+
+
+/****************************************************************************//**
+ * Function Name: SelfTest_I2C_Change_Slave_Address
+ ******************************************************************************
+ *
+ * Summary:
+ *  Changes the I2C slave address used by the master transfer configuration.
+ *
+ * Parameters:
+ *  uint8_t new_addr - The new I2C slave address.
+ *
+ * Return:
+ *  0 - Address updated successfully.
+ *
+ * Note:
+ *
+ *****************************************************************************/
+uint8_t SelfTest_I2C_Change_Slave_Address(uint8_t new_addr)
+{
+    stlScbI2c_masterTransferCfg.slaveAddress = new_addr;
+    return OK_STATUS;
+}
+
 
 /*****************************************************************************
 * Function Name: SelfTest_I2C_SCB_Write
@@ -99,7 +136,8 @@ static uint8_t SelfTest_I2C_SCB_Write(CySCB_Type* master_base,
 {
     uint8_t ret = OK_STATUS;
     uint16_t guardCnt = 0u;
-    uint8_t txBuffer[PACKET_SIZE];
+    /* Static: a master transfer abandoned on timeout may still touch it after return. */
+    static uint8_t txBuffer[PACKET_SIZE];
 
     /* Check if an intentional error should be made for testing */
     #if (ERROR_IN_I2C_SCB == 1u)
@@ -134,6 +172,12 @@ static uint8_t SelfTest_I2C_SCB_Write(CySCB_Type* master_base,
         /* If timeout */
         if (guardCnt >= I2C_DATA_TIME)
         {
+            SelfTest_I2C_SCB_ResetMaster(master_base, master_context);
+            ret = ERROR_STATUS;
+        }
+        else if (0u != (CY_SCB_I2C_MASTER_ERR & Cy_SCB_I2C_MasterGetStatus(master_base, master_context)))
+        {
+            /* The master reports a bus error (address NAK, arbitration lost, ...) */
             ret = ERROR_STATUS;
         }
         else
@@ -208,9 +252,11 @@ static uint8_t SelfTest_I2C_SCB_Read(CySCB_Type* master_base,
 {
     uint8_t ret = OK_STATUS;
     uint16_t guardCnt = 0u;
-    uint8_t byteReceivedMaster[PACKET_SIZE];
+    /* Static: a master transfer abandoned on timeout may still touch it after return. */
+    static uint8_t byteReceivedMaster[PACKET_SIZE];
 
     /* Setup transfer specific parameters */
+    byteReceivedMaster[0] = 0u;
     stlScbI2c_masterTransferCfg.buffer     = byteReceivedMaster;
     stlScbI2c_masterTransferCfg.bufferSize = PACKET_SIZE;
 
@@ -230,27 +276,24 @@ static uint8_t SelfTest_I2C_SCB_Read(CySCB_Type* master_base,
         /* If timeout */
         if (guardCnt >= I2C_DATA_TIME)
         {
+            SelfTest_I2C_SCB_ResetMaster(master_base, master_context);
+            ret = ERROR_STATUS;
+        }
+        else if (0u != (CY_SCB_I2C_MASTER_ERR & Cy_SCB_I2C_MasterGetStatus(master_base, master_context)))
+        {
+            /* The master reports a bus error (address NAK, arbitration lost, ...) */
             ret = ERROR_STATUS;
         }
         else
         {
-            /* Display transfer status */
-            if (0u ==
-                (CY_SCB_I2C_MASTER_ERR & Cy_SCB_I2C_MasterGetStatus(master_base, master_context)))
+            /* Check packet structure */
+            if (Cy_SCB_I2C_MasterGetTransferCount(master_base, master_context) == PACKET_SIZE)
             {
-                /* Check packet structure */
-                if (Cy_SCB_I2C_MasterGetTransferCount(master_base, master_context) == PACKET_SIZE)
+                uint8_t compTransmitData = ~transmitData;
+                /* Check the packet received to the 1's complement of the sent packet */
+                if (byteReceivedMaster[0] == compTransmitData)
                 {
-                    uint8_t compTransmitData = ~transmitData;
-                    /* Check the packet received to the 1's complement of the sent packet */
-                    if (byteReceivedMaster[0] == compTransmitData)
-                    {
-                        ret = OK_STATUS;
-                    }
-                    else
-                    {
-                        ret = ERROR_STATUS;
-                    }
+                    ret = OK_STATUS;
                 }
                 else
                 {
@@ -396,6 +439,10 @@ uint8_t SelfTest_I2C_SCB(CySCB_Type* master_base, cy_stc_scb_i2c_context_t* mast
     }
     else
     {
+        /* Restart with a fresh write+read pair of the same byte on the next call */
+        i2cMode = WRITE;
+        i2cBusBusyWriteCount = 0u;
+        i2cBusBusyReadCount = 0u;
         ret = ERROR_STATUS;
     }
 

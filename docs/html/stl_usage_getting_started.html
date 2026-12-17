@@ -120,10 +120,10 @@ CPU tests</h1>
 <div class="line">        <span class="comment">/* Handle CPU register test failure */</span></div>
 <div class="line">    }</div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__cpu__functions_html_ga34d7d4b4a5f70eeadfb5ae1732d3f2d3"><div class="ttname"><a href="group__group__cpu__functions.html#ga34d7d4b4a5f70eeadfb5ae1732d3f2d3">SelfTest_PC</a></div><div class="ttdeci">uint8_t SelfTest_PC(void)</div><div class="ttdoc">This function performs the test of the PC register.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU.c:126</div></div>
-<div class="ttc" id="agroup__group__cpu__functions_html_ga55418c75ccf2833d23c15e1b4f730b57"><div class="ttname"><a href="group__group__cpu__functions.html#ga55418c75ccf2833d23c15e1b4f730b57">SelfTest_PROGRAM_FLOW</a></div><div class="ttdeci">uint8_t SelfTest_PROGRAM_FLOW(void)</div><div class="ttdoc">This function tests the program flow.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU.c:199</div></div>
+<div class="ttc" id="agroup__group__cpu__functions_html_ga34d7d4b4a5f70eeadfb5ae1732d3f2d3"><div class="ttname"><a href="group__group__cpu__functions.html#ga34d7d4b4a5f70eeadfb5ae1732d3f2d3">SelfTest_PC</a></div><div class="ttdeci">uint8_t SelfTest_PC(void)</div><div class="ttdoc">This function performs the test of the PC register.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU.c:128</div></div>
+<div class="ttc" id="agroup__group__cpu__functions_html_ga55418c75ccf2833d23c15e1b4f730b57"><div class="ttname"><a href="group__group__cpu__functions.html#ga55418c75ccf2833d23c15e1b4f730b57">SelfTest_PROGRAM_FLOW</a></div><div class="ttdeci">uint8_t SelfTest_PROGRAM_FLOW(void)</div><div class="ttdoc">This function tests the program flow.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU.c:201</div></div>
 <div class="ttc" id="agroup__group__cpu__functions_html_gaf9794ed35baff6feb7f1c8cffee33a21"><div class="ttname"><a href="group__group__cpu__functions.html#gaf9794ed35baff6feb7f1c8cffee33a21">SelfTest_CPU_Registers</a></div><div class="ttdeci">uint8_t SelfTest_CPU_Registers(void)</div><div class="ttdoc">This function performs the checkerboard test for all CPU registers except the PC register.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU.c:84</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:93</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:97</div></div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md17"></a>
 Linker script requirement for <span class="tt">SelfTest_PC</span></h2>
 <p>The program counter self-test calls helper functions placed at Flash addresses that most closely match the <span class="tt">0x5555</span> and <span class="tt">0xAAAA</span> patterns. These sections must be placed explicitly in the linker script so the linker emits the <span class="tt">PC5555</span> and <span class="tt">PCAAAA</span> functions at the required addresses; otherwise the PC test can fail:</p>
@@ -169,7 +169,6 @@ Fast CPU register test</h1>
 <li>Initialize the step variable to <span class="tt">0xFF</span> before the first call and pass the same variable to every call. The test stores the attempted step in it on pass and on fail. If the pointer is <span class="tt">NULL</span> or the stored step is invalid, the test returns <span class="tt">ERROR_STATUS</span> without changing it.</li>
 <li>If the test returns <span class="tt">ERROR_STATUS</span>, stop calling it and enter a safe state. Another call would continue with the next step.</li>
 <li>The test masks interrupts while it runs and restores the caller's PRIMASK value before it returns. The PRIMASK step enables maskable interrupts for a short time, also when they were disabled by the caller.</li>
-<li>The test is available for the GCC_ARM, ARM, and IAR toolchains.</li>
 <li>To run the test from RAM, define <span class="tt">STL_CPU_FAST_RUN_FROM_RAM</span> in the assembler build. The test is then placed in the <span class="tt">.cy_ramfunc</span> section. On cores with ITCM, define <span class="tt">STL_CPU_FAST_RUN_FROM_ITCM</span> instead to place it in the <span class="tt">.cy_itcm</span> section. Don't define both. Check that the linker script copies the selected section to RAM or ITCM; otherwise the test runs from Flash.</li>
 <li>The PRIMASK, CONTROL, and APSR steps are separate from the <span class="tt"><a class="el" href="group__group__primask__functions.html#ga35a4b4820bf05910dd6ffc79560bd7ed" title="This function tests the PM bit of the PRIMASK register with the values 0 and 1, and attempts to resto...">SelfTest_PRIMASK()</a></span>, <span class="tt"><a class="el" href="group__group__control__functions.html#ga3407c8f65ccf7ba323467e0ce6667fda" title="This function tests the CONTROL register bits that are implemented and writable (SPSEL; also FPCA in ...">SelfTest_CONTROL()</a></span>, and <span class="tt"><a class="el" href="group__group__apsr__functions.html#ga57bc6e0e79328f9401ac960422d5acf5" title="This function tests the APSR bits that are implemented and writable on the core, with a pattern and i...">SelfTest_APSR()</a></span> tests. <span class="tt"><a class="el" href="group__group__control__functions.html#ga3407c8f65ccf7ba323467e0ce6667fda" title="This function tests the CONTROL register bits that are implemented and writable (SPSEL; also FPCA in ...">SelfTest_CONTROL()</a></span> also checks that SPSEL really switches the active stack pointer, and uses its own test stack.</li>
 </ul>
@@ -207,7 +206,7 @@ CPU instruction test</h1>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Handle CPU instruction test failure */</span></div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__cpu__instructions__functions_html_ga29b8ea5202235d8ccf1fcf5cc9738890"><div class="ttname"><a href="group__group__cpu__instructions__functions.html#ga29b8ea5202235d8ccf1fcf5cc9738890">SelfTest_CPU_Instructions</a></div><div class="ttdeci">uint8_t SelfTest_CPU_Instructions(void)</div><div class="ttdoc">This function performs the checkerboard test for all CPU instructions.</div><div class="ttdef"><b>Definition</b> SelfTest_CPU_Instructions.c:55</div></div>
+<div class="ttc" id="agroup__group__cpu__instructions__functions_html_ga29b8ea5202235d8ccf1fcf5cc9738890"><div class="ttname"><a href="group__group__cpu__instructions__functions.html#ga29b8ea5202235d8ccf1fcf5cc9738890">SelfTest_CPU_Instructions</a></div><div class="ttdeci">uint8_t SelfTest_CPU_Instructions(void)</div><div class="ttdoc">This function dispatches to the toolchain-specific self-test, which checks representative arithmetic,...</div><div class="ttdef"><b>Definition</b> SelfTest_CPU_Instructions.c:55</div></div>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md20"></a>
 CONTROL register test</h1>
 <p>The CONTROL register self-test detects stuck-at faults in the stack pointer selection bit (SPSEL) and, in FPU builds, in the floating-point bits (FPCA, SFPA). It writes each tested bit to 0 and 1, reads CONTROL back, and checks that the active stack pointer really switches between MSP and a dedicated test stack inside the library. CONTROL, the stack pointers, and the caller's interrupt mask are restored and checked before the test returns.</p>
@@ -239,7 +238,7 @@ CONTROL register test</h1>
 <div class="line">    <span class="comment">/* Test passed */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__control__functions_html_ga3407c8f65ccf7ba323467e0ce6667fda"><div class="ttname"><a href="group__group__control__functions.html#ga3407c8f65ccf7ba323467e0ce6667fda">SelfTest_CONTROL</a></div><div class="ttdeci">uint8_t SelfTest_CONTROL(void)</div><div class="ttdoc">This function tests the CONTROL register bits that are implemented and writable (SPSEL; also FPCA in ...</div><div class="ttdef"><b>Definition</b> SelfTest_CONTROL.c:111</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gad572d09e4bc26cb5ac723e35a2ebca90"><div class="ttname"><a href="group__group__stl__status.html#gad572d09e4bc26cb5ac723e35a2ebca90">ERROR_INCORRECT_USAGE_STATUS</a></div><div class="ttdeci">#define ERROR_INCORRECT_USAGE_STATUS</div><div class="ttdoc">An API was called in an incorrect sequence, state, or execution context.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:145</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gad572d09e4bc26cb5ac723e35a2ebca90"><div class="ttname"><a href="group__group__stl__status.html#gad572d09e4bc26cb5ac723e35a2ebca90">ERROR_INCORRECT_USAGE_STATUS</a></div><div class="ttdeci">#define ERROR_INCORRECT_USAGE_STATUS</div><div class="ttdoc">An API was called in an incorrect sequence, state, or execution context.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:149</div></div>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md21"></a>
 APSR register test</h1>
 <p>The APSR register self-test detects stuck-at faults in the Application Program Status Register (APSR) bits that are implemented and writable on the core. It writes a known pattern to these bits, checks the N, Z, C, and V flags with conditional branches, reads APSR back, masks the result to the implemented bits, and compares it with the pattern. It then repeats the check with the complementary pattern, so that every tested bit is checked at 0 and at 1. APSR is restored to its original value and the restored value is checked.</p>
@@ -290,6 +289,7 @@ PRIMASK register test</h1>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md23"></a>
 Startup Configuration Registers test</h1>
 <p>This test checks critical startup configuration registers against values saved in nonvolatile memory.</p>
+<p>The startup configuration registers self-test is not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices: in the default configuration they cannot access the Flash row that stores the baseline or the clock and I/O registers of the Main core. Run it on the Main core.</p>
 <p>The test supports two modes controlled by <span class="tt">STARTUP_CFG_REGS_MODE</span> in <span class="tt">SelfTest_ConfigRegisters.h</span>. By default, the library uses <span class="tt">CFG_REGS_TO_FLASH_MODE</span>.</p>
 <p>To switch modes from build settings, define <span class="tt">STARTUP_CFG_REGS_MODE</span> in your project Makefile defines:</p>
 <div class="fragment"><div class="line">DEFINES+=STARTUP_CFG_REGS_MODE=CFG_REGS_CRC_MODE</div>
@@ -297,7 +297,7 @@ Startup Configuration Registers test</h1>
 Mode 1: <span class="tt">CFG_REGS_TO_FLASH_MODE</span> (default)</h2>
 <p>Store register copies once, then compare on later checks.</p>
 <p>For PSOC™ 6 devices, call <span class="tt">SelfTests_Init_StartUp_ConfigReg()</span> once before running startup-register checks.</p>
-<p>PSOC™ 4, PSOC™ Control C3, XMC7000, and XMC5000 devices do not require a call to <span class="tt">SelfTests_Init_StartUp_ConfigReg()</span>.</p>
+<p>PSOC™ 4, PSOC™ Control C3, PSOC™ Edge E84, XMC7000, and XMC5000 devices do not require a call to <span class="tt">SelfTests_Init_StartUp_ConfigReg()</span>.</p>
 <div class="fragment"><div class="line"><span class="comment">/* Initialize Startup Configuration Register self-test */</span></div>
 <div class="line">SelfTests_Init_StartUp_ConfigReg();</div>
 </div><!-- fragment --><p>Call <span class="tt"><a class="el" href="group__group__regs__functions.html#gaec89bb4971f81060db430a538539ec64" title="This function stores the configuration registers to nonvolatile storage.">SelfTests_Save_StartUp_ConfigReg()</a></span> once after startup initialization, then call <span class="tt"><a class="el" href="group__group__regs__functions.html#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f" title="This function call checks the configuration registers by comparing the value stored in nonvolatile st...">SelfTests_StartUp_ConfigReg()</a></span> at startup checkpoints or periodically.</p>
@@ -305,8 +305,13 @@ Mode 1: <span class="tt">CFG_REGS_TO_FLASH_MODE</span> (default)</h2>
 <div class="fragment"><div class="line">uint8_t status = <a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a>;</div>
 <div class="line"> </div>
 <div class="line"><span class="comment">/* Save startup register baseline once */</span></div>
+<div class="line"><span class="preprocessor">#if defined(CY_DEVICE_PSE84)</span></div>
+<div class="line">cy_en_rram_status_t startupCfgSaveStatus = <a class="code hl_function" href="group__group__regs__functions.html#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a>();</div>
+<div class="line"><span class="keywordflow">if</span> (CY_RRAM_SUCCESS != startupCfgSaveStatus)</div>
+<div class="line"><span class="preprocessor">#else</span></div>
 <div class="line">cy_en_flashdrv_status_t startupCfgSaveStatus = <a class="code hl_function" href="group__group__regs__functions.html#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a>();</div>
 <div class="line"><span class="keywordflow">if</span> (CY_FLASH_DRV_SUCCESS != startupCfgSaveStatus)</div>
+<div class="line"><span class="preprocessor">#endif</span></div>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Handle nonvolatile save failure */</span></div>
 <div class="line">    status = <a class="code hl_define" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a>;</div>
@@ -321,9 +326,9 @@ Mode 1: <span class="tt">CFG_REGS_TO_FLASH_MODE</span> (default)</h2>
 <div class="line">        <span class="comment">/* Handle startup register integrity failure */</span></div>
 <div class="line">    }</div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__regs__functions_html_ga2a9a8a3ccf0d8a14a625f7b4d9b1918f"><div class="ttname"><a href="group__group__regs__functions.html#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f">SelfTests_StartUp_ConfigReg</a></div><div class="ttdeci">uint8_t SelfTests_StartUp_ConfigReg(void)</div><div class="ttdoc">This function call checks the configuration registers by comparing the value stored in nonvolatile st...</div><div class="ttdef"><b>Definition</b> SelfTest_ConfigRegisters.c:992</div></div>
-<div class="ttc" id="agroup__group__regs__functions_html_gaec89bb4971f81060db430a538539ec64"><div class="ttname"><a href="group__group__regs__functions.html#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a></div><div class="ttdeci">cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void)</div><div class="ttdoc">This function stores the configuration registers to nonvolatile storage.</div><div class="ttdef"><b>Definition</b> SelfTest_ConfigRegisters.c:790</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gaf5d0a0130e8b0fc1fe309e6d8b308249"><div class="ttname"><a href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a></div><div class="ttdeci">#define ERROR_STATUS</div><div class="ttdoc">Test failed or a generic error occurred.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:95</div></div>
+<div class="ttc" id="agroup__group__regs__functions_html_ga2a9a8a3ccf0d8a14a625f7b4d9b1918f"><div class="ttname"><a href="group__group__regs__functions.html#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f">SelfTests_StartUp_ConfigReg</a></div><div class="ttdeci">uint8_t SelfTests_StartUp_ConfigReg(void)</div><div class="ttdoc">This function call checks the configuration registers by comparing the value stored in nonvolatile st...</div><div class="ttdef"><b>Definition</b> SelfTest_ConfigRegisters.c:1251</div></div>
+<div class="ttc" id="agroup__group__regs__functions_html_gaec89bb4971f81060db430a538539ec64"><div class="ttname"><a href="group__group__regs__functions.html#gaec89bb4971f81060db430a538539ec64">SelfTests_Save_StartUp_ConfigReg</a></div><div class="ttdeci">cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void)</div><div class="ttdoc">This function stores the configuration registers to nonvolatile storage.</div><div class="ttdef"><b>Definition</b> SelfTest_ConfigRegisters.c:988</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gaf5d0a0130e8b0fc1fe309e6d8b308249"><div class="ttname"><a href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a></div><div class="ttdeci">#define ERROR_STATUS</div><div class="ttdoc">Test failed or a generic error occurred.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:99</div></div>
 </div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md25"></a>
 Mode 2: <span class="tt">CFG_REGS_CRC_MODE</span></h2>
 <p>For PSOC™ 6 devices, call <span class="tt">SelfTests_Init_StartUp_ConfigReg()</span> once before running startup-register checks.</p>
@@ -358,15 +363,21 @@ Mode 2: <span class="tt">CFG_REGS_CRC_MODE</span></h2>
 <div class="line">        status = startupCfgStatus;</div>
 <div class="line">    }</div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__stl__status_html_gab6d6cd34a6d13569d04fe1a3c999a24e"><div class="ttname"><a href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a></div><div class="ttdeci">#define PASS_COMPLETE_STATUS</div><div class="ttdoc">Multi-call self-test: the test completed and the final result is available.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:165</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gadf50bb789cd8557db20effed474a6251"><div class="ttname"><a href="group__group__stl__status.html#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a></div><div class="ttdeci">#define CRC_SAVED_STATUS</div><div class="ttdoc">Startup Configuration Registers self-test (CRC mode): the CRC baseline was just stored on the first r...</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:157</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gab6d6cd34a6d13569d04fe1a3c999a24e"><div class="ttname"><a href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a></div><div class="ttdeci">#define PASS_COMPLETE_STATUS</div><div class="ttdoc">Multi-call self-test: the test completed and the final result is available.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:174</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gadf50bb789cd8557db20effed474a6251"><div class="ttname"><a href="group__group__stl__status.html#gadf50bb789cd8557db20effed474a6251">CRC_SAVED_STATUS</a></div><div class="ttdeci">#define CRC_SAVED_STATUS</div><div class="ttdoc">Startup Configuration Registers self-test (CRC mode): the CRC baseline was just stored on the first r...</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:166</div></div>
 </div><!-- fragment --><p>In <span class="tt">CFG_REGS_CRC_MODE</span>, <span class="tt"><a class="el" href="group__group__regs__functions.html#ga2a9a8a3ccf0d8a14a625f7b4d9b1918f" title="This function call checks the configuration registers by comparing the value stored in nonvolatile st...">SelfTests_StartUp_ConfigReg()</a></span> returns:</p>
 <ul>
 <li><span class="tt">CRC_SAVED_STATUS</span> on first successful CRC save</li>
 <li><span class="tt">PASS_COMPLETE_STATUS</span> when the calculated CRC matches stored CRC</li>
 <li><span class="tt">ERROR_STATUS</span> if check or storage access fails</li>
 </ul>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md26"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md26"></a>
+Storage requirement</h2>
+<p>On PSOC™ Edge E84 devices, configure a dedicated RRAM region with id <span class="tt">stl_startup_regs_nvm</span> and assign it to a desired domain. The following image shows an example of this region configuration in Device Configurator. The offset, size, and security domain should not be blindly copied from the example, but should be based on the application's needs. The region must be large enough to hold the register values or CRC, and the domain must match the domain of the CPU that runs the self-test.</p>
+<p>![Device Configurator RRAM region example for Startup Configuration Registers. It edits a memory region with Region id stl_startup_regs_nvm, domain M33_M55 (Domain 4), offset 0x00062C00, and size 0x00000400 (1 KB).](../images/startup_cfg_regs_rram_config_edit.png) <img src="../images/startup_cfg_regs_rram_memory_region.png" alt="Device Configurator Memory Region view with RRAM region for Startup Configuration Registers" class="inline"/></p>
+<p>If there is no region with <span class="tt">stl_startup_regs_nvm</span> id, the self-test may use BSP provided <span class="tt">user_nvm</span> region if it exists to store registers or a CRC at the end of this region. If neither of these regions exist and there are no explicit overrides for <span class="tt">CONF_REG_RRAM_NVM_ADDR_BASE</span> and <span class="tt">CONF_REG_RRAM_NVM_SIZE</span> defines, the self-test will return <span class="tt">ERROR_STATUS</span>.</p>
+<p>On PSOC™ 4, PSOC™ 6, PSOC™ Control C3, XMC7000, and XMC5000 devices, storage is taken from reserved end-of-Flash row(s).</p>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md27"></a>
 FPU register test</h1>
 <p>The floating-point register self-test validates that the FPU register file can be written and read back correctly.</p>
 <p>The following is an example of a self-test for FPU registers:</p>
@@ -377,9 +388,21 @@ FPU register test</h1>
 <div class="line">    <span class="comment">/* Handle FPU register test failure */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__fpu__functions_html_ga34079667b59ae855c83e3f2eefa0672c"><div class="ttname"><a href="group__group__fpu__functions.html#ga34079667b59ae855c83e3f2eefa0672c">SelfTest_FPU_Registers</a></div><div class="ttdeci">uint8_t SelfTest_FPU_Registers(void)</div><div class="ttdoc">This function performs the checkerboard test for all FPU registers (S0-S31).</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md27"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md28"></a>
+MVE register test</h1>
+<p>The MVE (M-Profile Vector Extension, also known as Helium) register self-test validates the vector register file of cores that implement MVE, such as the Arm Cortex-M55 core of PSOC™ Edge E84 devices. <span class="tt"><a class="el" href="group__group__mve__functions.html#ga37959e25ebc14d40cb4a74ba7635a2e8" title="Performs a self-test of the MVE (Helium) vector registers.">SelfTests_MVE()</a></span> has no parameters; it runs a checkerboard pattern through the vector instructions <span class="tt">VLDRW</span>, <span class="tt">VADD</span>, <span class="tt">VEOR</span>, <span class="tt">VAND</span>, and <span class="tt">VMOV</span> and checks the results.</p>
+<p>The test is available when the compiler defines <span class="tt">__ARM_FEATURE_MVE</span> with a nonzero value, that is, when the application is built for a core with MVE enabled. In any other build <span class="tt"><a class="el" href="group__group__mve__functions.html#ga37959e25ebc14d40cb4a74ba7635a2e8" title="Performs a self-test of the MVE (Helium) vector registers.">SelfTests_MVE()</a></span> returns <span class="tt">ERROR_STATUS</span>, so call it only from MVE-enabled builds, for example by guarding the call with the same macro. Global interrupts are disabled while the test runs and enabled again before the function returns. The scalar core registers are covered by the CPU register tests.</p>
+<p>The following is an example of a self-test for MVE registers:</p>
+<div class="fragment"><div class="line">uint8_t status = <a class="code hl_function" href="group__group__mve__functions.html#ga37959e25ebc14d40cb4a74ba7635a2e8">SelfTests_MVE</a>();</div>
+<div class="line"> </div>
+<div class="line"><span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> != status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* Handle MVE register test failure */</span></div>
+<div class="line">}</div>
+<div class="ttc" id="agroup__group__mve__functions_html_ga37959e25ebc14d40cb4a74ba7635a2e8"><div class="ttname"><a href="group__group__mve__functions.html#ga37959e25ebc14d40cb4a74ba7635a2e8">SelfTests_MVE</a></div><div class="ttdeci">uint8_t SelfTests_MVE(void)</div><div class="ttdoc">Performs a self-test of the MVE (Helium) vector registers.</div><div class="ttdef"><b>Definition</b> SelfTest_MVE.c:58</div></div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md29"></a>
 Watchdog supervision tests</h1>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md28"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md30"></a>
 WDT test</h2>
 <p>The watchdog self-test verifies reset-driven supervision behavior using the hardware watchdog.</p>
 <p>The STL API handles the required internal watchdog-test flow. Depending on the current phase of the test, the function can trigger a reset before later returning <span class="tt">OK_STATUS</span>.</p>
@@ -391,10 +414,11 @@ WDT test</h2>
 <div class="line">    <span class="comment">/* Handle watchdog self-test failure */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__wdt__functions_html_ga3153a227843f510582d88756dfba945e"><div class="ttname"><a href="group__group__wdt__functions.html#ga3153a227843f510582d88756dfba945e">SelfTest_WDT</a></div><div class="ttdeci">uint8_t SelfTest_WDT(void)</div><div class="ttdoc">This function performs the Watchdog test.</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md29"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md31"></a>
 Windowed MCWDT test</h2>
 <p>The windowed watchdog self-test verifies that the application services the watchdog only inside the allowed service window.</p>
 <p>The STL API handles the internal phase management of the windowed watchdog self-test.</p>
+<p>The windowed MCWDT self-test is not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices.</p>
 <p>The following is an example of a windowed MCWDT self-test call from application code:</p>
 <div class="fragment"><div class="line">uint8_t status = <a class="code hl_function" href="group__group__wwdt__functions.html#gac590008e254219ff88361d9a5112c2da">SelfTest_Windowed_MCWDT</a>(MCWDT_STRUCT0, CY_MCWDT_COUNTER0);</div>
 <div class="line"> </div>
@@ -403,16 +427,16 @@ Windowed MCWDT test</h2>
 <div class="line">    <span class="comment">/* Handle windowed MCWDT self-test failure */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__wwdt__functions_html_gac590008e254219ff88361d9a5112c2da"><div class="ttname"><a href="group__group__wwdt__functions.html#gac590008e254219ff88361d9a5112c2da">SelfTest_Windowed_MCWDT</a></div><div class="ttdeci">uint8_t SelfTest_Windowed_MCWDT(MCWDT_STRUCT_Type *base, cy_en_mcwdtctr_t counter)</div><div class="ttdoc">Verifies the windowed WDT behaviour of the specified MCWDT sub-counter.</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md30"></a>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md32"></a>
 Digital I/O test</h1>
 <p>The Digital I/O test detects pin shorts to ground or VCC using internal pull-up and pull-down resistors. Before calling the test, configure which pins to test using a pin mask.</p>
 <p>Do not test pins that are actively driven by external circuits, connected to special functions such as USB, debug port, or crystal oscillator, or tied directly to power rails, as these will cause false failures.</p>
 <p>The following is an example of a self-test for Digital I/O:</p>
-<div class="fragment"><div class="line"><span class="comment">/* Pin mask: one element per GPIO port (index 0 = PORT0 … index 13 = PORT13).</span></div>
+<div class="fragment"><div class="line"><span class="comment">/* Pin mask: one element per GPIO port, IO_PORTS elements (index 0 = PORT0).</span></div>
 <div class="line"><span class="comment"> * Each bit corresponds to a pin on that port (bit 2 = pin 2, etc.).</span></div>
-<div class="line"><span class="comment"> * Here P13.2 is tested — a free GPIO on KIT_PSC3M6_EVAL.</span></div>
-<div class="line"><span class="comment"> * Adapt the array size and bit position for your target board. */</span></div>
-<div class="line"><span class="keyword">static</span> uint8_t pinToTest[14] = {[13] = 0x04u };  <span class="comment">/* P13.2 */</span></div>
+<div class="line"><span class="comment"> * APP_IO_TEST_PORT and APP_IO_TEST_PIN are defined by the application for a free GPIO</span></div>
+<div class="line"><span class="comment"> * of the board, for example P13.2: #define APP_IO_TEST_PORT (13U), #define APP_IO_TEST_PIN (2U) */</span></div>
+<div class="line"><span class="keyword">static</span> uint8_t pinToTest[<a class="code hl_define" href="group__group__gpio__macros.html#ga89014540aa9d7d7c185a6b1a00836fb3">IO_PORTS</a>] = {[APP_IO_TEST_PORT] = (uint8_t)(1U &lt;&lt; APP_IO_TEST_PIN) };</div>
 <div class="line"> </div>
 <div class="line"><span class="comment">/* Set the custom pin mask */</span></div>
 <div class="line"><a class="code hl_function" href="group__group__gpio__functions.html#ga035291e6e21a34fd43c499ca3c3de7d7">SelfTest_IO_SetPinMask</a>(pinToTest);</div>
@@ -445,12 +469,13 @@ Digital I/O test</h1>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Unknown error */</span></div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__gpio__functions_html_ga035291e6e21a34fd43c499ca3c3de7d7"><div class="ttname"><a href="group__group__gpio__functions.html#ga035291e6e21a34fd43c499ca3c3de7d7">SelfTest_IO_SetPinMask</a></div><div class="ttdeci">void SelfTest_IO_SetPinMask(const uint8_t *pinMaskArr)</div><div class="ttdoc">Summary: This function sets a custom pin mask to be used in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:548</div></div>
-<div class="ttc" id="agroup__group__gpio__functions_html_ga17d1d166b7644efa442dc572c45c8b3f"><div class="ttname"><a href="group__group__gpio__functions.html#ga17d1d166b7644efa442dc572c45c8b3f">SelfTest_IO_GetPortError</a></div><div class="ttdeci">uint8_t SelfTest_IO_GetPortError(void)</div><div class="ttdoc">This function returns a port number that causes an error in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:509</div></div>
-<div class="ttc" id="agroup__group__gpio__functions_html_ga9a3c617645a0c312fcf0df4587846059"><div class="ttname"><a href="group__group__gpio__functions.html#ga9a3c617645a0c312fcf0df4587846059">SelfTest_IO_GetPinError</a></div><div class="ttdeci">uint8_t SelfTest_IO_GetPinError(void)</div><div class="ttdoc">This function returns a pin number that causes an error in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:528</div></div>
-<div class="ttc" id="agroup__group__gpio__functions_html_gac9407fb23d7ee9997f0440bfd3d41cef"><div class="ttname"><a href="group__group__gpio__functions.html#gac9407fb23d7ee9997f0440bfd3d41cef">SelfTest_IO</a></div><div class="ttdeci">uint8_t SelfTest_IO(void)</div><div class="ttdoc">This function performs I/O tests to detect pin shorts to Ground or Vcc.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:573</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_ga8b4e37c6397076064027716448a8286a"><div class="ttname"><a href="group__group__stl__status.html#ga8b4e37c6397076064027716448a8286a">SHORT_TO_VCC</a></div><div class="ttdeci">#define SHORT_TO_VCC</div><div class="ttdoc">Digital I/O self-test: the tested pin is shorted to VCC.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:137</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_ga8b5c2f6c53e81ea85cdf4b6e8015dbc5"><div class="ttname"><a href="group__group__stl__status.html#ga8b5c2f6c53e81ea85cdf4b6e8015dbc5">SHORT_TO_GND</a></div><div class="ttdeci">#define SHORT_TO_GND</div><div class="ttdoc">Digital I/O self-test: the tested pin is shorted to ground.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:142</div></div>
+<div class="ttc" id="agroup__group__gpio__functions_html_ga035291e6e21a34fd43c499ca3c3de7d7"><div class="ttname"><a href="group__group__gpio__functions.html#ga035291e6e21a34fd43c499ca3c3de7d7">SelfTest_IO_SetPinMask</a></div><div class="ttdeci">void SelfTest_IO_SetPinMask(const uint8_t *pinMaskArr)</div><div class="ttdoc">Summary: This function sets a custom pin mask to be used in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:577</div></div>
+<div class="ttc" id="agroup__group__gpio__functions_html_ga17d1d166b7644efa442dc572c45c8b3f"><div class="ttname"><a href="group__group__gpio__functions.html#ga17d1d166b7644efa442dc572c45c8b3f">SelfTest_IO_GetPortError</a></div><div class="ttdeci">uint8_t SelfTest_IO_GetPortError(void)</div><div class="ttdoc">This function returns a port number that causes an error in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:538</div></div>
+<div class="ttc" id="agroup__group__gpio__functions_html_ga9a3c617645a0c312fcf0df4587846059"><div class="ttname"><a href="group__group__gpio__functions.html#ga9a3c617645a0c312fcf0df4587846059">SelfTest_IO_GetPinError</a></div><div class="ttdeci">uint8_t SelfTest_IO_GetPinError(void)</div><div class="ttdoc">This function returns a pin number that causes an error in the SelfTest_IO function.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:557</div></div>
+<div class="ttc" id="agroup__group__gpio__functions_html_gac9407fb23d7ee9997f0440bfd3d41cef"><div class="ttname"><a href="group__group__gpio__functions.html#gac9407fb23d7ee9997f0440bfd3d41cef">SelfTest_IO</a></div><div class="ttdeci">uint8_t SelfTest_IO(void)</div><div class="ttdoc">This function performs I/O tests to detect pin shorts to Ground or Vcc.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.c:602</div></div>
+<div class="ttc" id="agroup__group__gpio__macros_html_ga89014540aa9d7d7c185a6b1a00836fb3"><div class="ttname"><a href="group__group__gpio__macros.html#ga89014540aa9d7d7c185a6b1a00836fb3">IO_PORTS</a></div><div class="ttdeci">#define IO_PORTS</div><div class="ttdoc">The number of IO ports.</div><div class="ttdef"><b>Definition</b> SelfTest_IO.h:162</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga8b4e37c6397076064027716448a8286a"><div class="ttname"><a href="group__group__stl__status.html#ga8b4e37c6397076064027716448a8286a">SHORT_TO_VCC</a></div><div class="ttdeci">#define SHORT_TO_VCC</div><div class="ttdoc">Digital I/O self-test: the tested pin is shorted to VCC.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:141</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga8b5c2f6c53e81ea85cdf4b6e8015dbc5"><div class="ttname"><a href="group__group__stl__status.html#ga8b5c2f6c53e81ea85cdf4b6e8015dbc5">SHORT_TO_GND</a></div><div class="ttdeci">#define SHORT_TO_GND</div><div class="ttdoc">Digital I/O self-test: the tested pin is shorted to ground.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:146</div></div>
 </div><!-- fragment --> </div></div><!-- contents -->
 </div><!-- PageDoc -->
 </div><!-- doc-content -->

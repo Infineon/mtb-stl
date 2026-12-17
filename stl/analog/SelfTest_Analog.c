@@ -36,7 +36,14 @@
 *******************************************************************************/
 #include "SelfTest_Analog.h"
 #include "SelfTest_ErrorInjection.h"
+#include "SelfTest_Analog_Adc_Cfg.h"
+#include "SelfTest_Analog_Dac_Cfg.h"
+#include "SelfTest_Analog_Opamp_Cfg.h"
+#include "SelfTest_Analog_PtComp_Cfg.h"
 
+#if defined(CLASSB_SELF_TEST_OPAMP) && defined(CY_IP_MXS22LPPASS)
+#define SELFTEST_AUTANALOG_OPAMP_PGA_PERCENT_SCALE   (100U)
+#endif
 
 #if (ANALOG_TEST_VREF == ANALOG_TEST_VREF_DUAL_MSC)
 static void SelfTest_Clear_MSCv3_Regs(MSC_Type* base);
@@ -1483,7 +1490,250 @@ uint8_t SelfTests_AFE_TrigIn(uint32_t group, uint32_t channel, int32_t expected_
 
 
 #endif /* defined(CY_IP_MXS40MCPASS) && (CY_IP_MXS40MCPASS_VERSION >= 3u) */
+
+
 #endif /* defined(CY_IP_M0S8PASS4A_SAR) || defined(CY_IP_MXS40PASS_SAR) */
+
+
+#if defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS)
+#define SELFTEST_ADC_ERR_NOT_RUN (-1)
+#define SELFTEST_ADC_ERR_PWR_DN (-2)
+#define SELFTEST_ADC_ERR_CONFIG (-3)
+#define SELFTEST_ADC_ERR_DAC (-4)
+#define SELFTEST_ADC_ERR_AC_TIMEOUT (-5)
+#define SELFTEST_ADC_ERR_RESULT_TIMEOUT (-6)
+#define SELFTEST_ADC_ERR_CFG_RESTORE (-7)
+
+/** Delay around the Autonomous Analog disable, uS */
+#define STL_ADC_TEST_OFF_DELAY_US (100U)
+/** Guard time for the switched digital supply to report power-down after disable, uS */
+#define STL_ADC_TEST_PWR_DN_TIMEOUT_US (1000U)
+/** Delay between starting the Autonomous Controller and polling its status, uS */
+#define STL_ADC_TEST_AC_START_DELAY_US (50U)
+/** Delay for the LPPASS analog blocks to power up after enable, uS */
+#define STL_ADC_TEST_POWERUP_US (250U)
+/** Guard time for the Autonomous Controller to reach its stop state, uS */
+#define STL_ADC_TEST_AC_TIMEOUT_US (5000U)
+
+static bool SelfTest_Adc_Disable(void);
+
+/*****************************************************************************
+* Function Name: SelfTest_Adc_Disable
+******************************************************************************
+*
+* Summary:
+*  Disables the Autonomous Analog and waits until its switched digital supply
+*  is reported off, so that the next enable starts from a cleared block and
+*  the new configuration is not wiped by a late power-down.
+*
+* return:
+*  true  - Switched digital supply reported off
+*  false - Guard time expired, the block must not be re-enabled
+*
+*****************************************************************************/
+static bool SelfTest_Adc_Disable(void)
+{
+    uint32_t guardCnt = 0U;
+
+    Cy_AutAnalog_Disable();
+
+    while ((0U != _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE))) &&
+           (guardCnt < STL_ADC_TEST_PWR_DN_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    Cy_SysLib_DelayUs(STL_ADC_TEST_OFF_DELAY_US);
+
+    return (0U == _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE)));
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTests_ADC
+******************************************************************************
+*
+* Summary:
+*  Performs the ADC test: saves the application's Autonomous Analog interrupt
+*  and FIFO interrupt masks, stops the Autonomous Analog, loads the test
+*  configuration, writes expected_res to DAC0, reads the SAR MUX0 result and
+*  verifies that it is in the accuracy range. Afterwards the Autonomous
+*  Analog is disabled and, if user_setup is provided, re-initialized
+*  with it and its block and FIFO interrupt masks are restored to the values
+*  they had before the call.
+*
+* Parameters:
+*  int32_t expected_res - Expected DAC code / SAR result in counts.
+*  int32_t accuracy - Accuracy in counts.
+*  int32_t* measured - Receives the measured counts. Negative if no result
+*                      was obtained: -1 not run, -2 the block did not power
+*                      down (before loading the test configuration or before
+*                      restoring user_setup), -3 configuration load
+*                      failed, -4 DAC read-back mismatch, -5 Autonomous
+*                      Controller did not stop, -6 no new conversion result
+*                      within the timeout, -7 the user configuration could
+*                      not be restored. May be NULL.
+*  const cy_stc_autanalog_t* user_setup - The application Autonomous
+*                      Analog configuration to restore after the test. NULL
+*                      leaves the block disabled. When provided, the block
+*                      must be enabled at the call so its interrupt masks can
+*                      be read.
+*
+* return:
+*  OK_STATUS - Test passed and the user configuration was restored
+*  ERROR_STATUS - Test failed, the test could not be run, the block did not
+*                 power down (it is then not re-enabled and the user
+*                 configuration is not restored), or the user configuration
+*                 could not be restored
+*
+*****************************************************************************/
+uint8_t SelfTests_ADC(int32_t expected_res, int32_t accuracy, int32_t* measured,
+                      const cy_stc_autanalog_t* user_setup)
+{
+    const uint16_t chanMask = (uint16_t)(1UL << STL_ADC_TEST_SAR_CH);
+    uint32_t guardCnt;
+    int32_t dac_code;
+    int32_t adc_res = SELFTEST_ADC_ERR_NOT_RUN;
+    uint8_t status = OK_STATUS;
+    uint32_t savedIntrMask = 0U;
+    uint32_t savedFifoIntrMask = 0U;
+
+    if (NULL != user_setup)
+    {
+        /* Run-time masks are not part of the configuration structure and are cleared by the disable */
+        savedIntrMask = Cy_AutAnalog_GetInterruptMask();
+        savedFifoIntrMask = Cy_AutAnalog_FIFO_GetInterruptMask(0U);
+    }
+
+    /* Disable the Autonomous Analog to start from a cleared block regardless of what the caller left running */
+    if (!SelfTest_Adc_Disable())
+    {
+        adc_res = SELFTEST_ADC_ERR_PWR_DN;
+        status = ERROR_STATUS;
+    }
+
+    /* Load Autonomous Analog configuration */
+    if (OK_STATUS == status)
+    {
+        Cy_AutAnalog_Enable();
+        Cy_SysLib_DelayUs(STL_ADC_TEST_POWERUP_US);
+
+        if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(&stl_adc_test_init))
+        {
+            adc_res = SELFTEST_ADC_ERR_CONFIG;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Start the Autonomous Controller */
+        Cy_AutAnalog_RunControllerState(STL_ADC_TEST_AC_ENTRY_STATE);
+        guardCnt = 0U;
+        cy_stc_autanalog_state_t ctrlState;
+        (void)Cy_AutAnalog_GetControllerState(&ctrlState);
+        while ((ctrlState.ac.state != STL_ADC_TEST_AC_DAC_STATE) && (guardCnt < STL_ADC_TEST_AC_TIMEOUT_US))
+        {
+            (void)Cy_AutAnalog_GetControllerState(&ctrlState);
+            Cy_SysLib_DelayUs(1U);
+            guardCnt++;
+        }
+        if (ctrlState.ac.state != STL_ADC_TEST_AC_DAC_STATE)
+        {
+            adc_res = SELFTEST_ADC_ERR_AC_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+        /* Clear ADC channel status */
+        Cy_AutAnalog_SAR_ClearMuxChanResultStatus(STL_ADC_TEST_SAR_IDX, chanMask);
+        /* Set and check dac code */
+        Cy_AutAnalog_DAC_WriteNextSample(STL_ADC_TEST_DAC_IDX, expected_res);
+        dac_code = Cy_AutAnalog_DAC_ReadNextSample(STL_ADC_TEST_DAC_IDX);
+        if (dac_code != expected_res)
+        {
+            adc_res = SELFTEST_ADC_ERR_DAC;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Switch state via FW trigger, start ADC convertion*/
+        Cy_AutAnalog_FwTrigger(STL_ADC_TEST_FW_TRIGGER);
+        guardCnt = 0U;
+        /* Wait for the AC stop triggered by the end of ADC convertion*/
+        while (Cy_AutAnalog_IsBusy() && (guardCnt < STL_ADC_TEST_AC_TIMEOUT_US))
+        {
+            Cy_SysLib_DelayUs(1U);
+            guardCnt++;
+        }
+        if (Cy_AutAnalog_IsBusy())
+        {
+            adc_res = SELFTEST_ADC_ERR_AC_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Check ADC channel status mask*/
+        if (chanMask != (Cy_AutAnalog_SAR_GetMuxChanResultStatus(STL_ADC_TEST_SAR_IDX) & chanMask))
+        {
+            adc_res = SELFTEST_ADC_ERR_RESULT_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+        else
+        {
+            adc_res = Cy_AutAnalog_SAR_ReadResult(STL_ADC_TEST_SAR_IDX, CY_AUTANALOG_SAR_INPUT_MUX,
+                                                  STL_ADC_TEST_SAR_CH);
+
+            #if ERROR_IN_ADC
+            adc_res += 2*accuracy;
+            #endif
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        if ((adc_res < (expected_res - accuracy)) || (adc_res > (expected_res + accuracy)))
+        {
+            status = ERROR_STATUS;
+        }
+    }
+
+    /* Disable again before restoring the user configuration, regardless of the test outcome */
+    if (!SelfTest_Adc_Disable())
+    {
+        /* Do not re-initialize a block that is still powering down */
+        adc_res = SELFTEST_ADC_ERR_PWR_DN;
+        status = ERROR_STATUS;
+    }
+    else if (NULL != user_setup)
+    {
+        Cy_AutAnalog_Enable();
+        Cy_SysLib_DelayUs(STL_ADC_TEST_POWERUP_US);
+
+        if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(user_setup))
+        {
+            adc_res = SELFTEST_ADC_ERR_CFG_RESTORE;
+            status = ERROR_STATUS;
+        }
+        else
+        {
+            Cy_AutAnalog_SetInterruptMask(savedIntrMask);
+            Cy_AutAnalog_FIFO_SetInterruptMask(0U, savedFifoIntrMask);
+        }
+    }
+
+    if (measured != NULL)
+    {
+        *measured = adc_res;
+    }
+    return status;
+}
+
+
+#endif /* defined(CLASSB_SELF_TEST_ADC) && defined(CY_IP_MXS22LPPASS) */
 
 
 #if defined(CLASSB_SELF_TEST_ADC) && (defined(CY_IP_MXS40PASS_CTB) || defined(CY_IP_M0S8PASS4A_CTB))
@@ -1569,6 +1819,737 @@ uint8_t SelfTests_Opamp(SAR_Type* sar_base, int16_t expected_res, int16_t accura
 
 
 #endif /* defined(CLASSB_SELF_TEST_OPAMP) */
+
+
+#if defined(CLASSB_SELF_TEST_OPAMP) && defined(CY_IP_MXS22LPPASS)
+/** Delay around the Autonomous Analog disable, uS */
+#define SELFTEST_OPAMP_OFF_DELAY_US         (100U)
+/** Guard time for the switched digital supply to report power-down after disable, uS */
+#define SELFTEST_OPAMP_OFF_TIMEOUT_US       (1000U)
+/** Delay between starting the Autonomous Controller and polling its status, uS (0 = none) */
+#define SELFTEST_OPAMP_AC_START_DELAY_US    (50U)
+/** Delay for the LPPASS analog blocks to power up after enable, uS */
+#define SELFTEST_OPAMP_POWERUP_US           (250U)
+/** Guard time for the Autonomous Controller to reach its stop state, uS */
+#define SELFTEST_OPAMP_AC_TIMEOUT_US        (5000U)
+/* Values reported through "measured" when no result was obtained (-1 is reserved for "not run") */
+#define SELFTEST_OPAMP_ERR_CONFIG           (-2)
+#define SELFTEST_OPAMP_ERR_DAC              (-3)
+#define SELFTEST_OPAMP_ERR_AC_TIMEOUT       (-4)
+#define SELFTEST_OPAMP_ERR_RESULT_TIMEOUT   (-5)
+#define SELFTEST_OPAMP_ERR_POWER_DOWN       (-6)
+
+typedef enum
+{
+    SELFTEST_OPAMP_MODE_BUFFER = 0,
+    SELFTEST_OPAMP_MODE_PGA = 1
+} selftest_opamp_mode_t;
+
+typedef struct
+{
+    uint32_t saved_intr_mask;
+    uint32_t saved_fifo_intr_mask;
+    bool restore_requested;
+    bool can_restore;
+} selftest_opamp_restore_state_t;
+
+static bool SelfTest_Opamp_WaitAcStopped(void);
+static bool SelfTest_Opamp_Disable(void);
+static bool SelfTest_Opamp_WaitResult(uint16_t chanMask);
+static bool SelfTest_Opamp_RestoreUserSetup(const cy_stc_autanalog_t* user_setup,
+                                            const selftest_opamp_restore_state_t* restore_state);
+static uint8_t SelfTest_Opamp_Measure(uint8_t opampIdx, int16_t dac_code,
+                                      int16_t expected_res, int16_t accuracy,
+                                      const cy_stc_autanalog_t* test_setup,
+                                      selftest_opamp_mode_t mode,
+                                      int32_t* measured);
+
+/*****************************************************************************
+* Function Name: SelfTest_Opamp_Disable
+******************************************************************************
+*
+* Summary:
+*  Disables the Autonomous Analog and waits until its switched digital supply
+*  is reported off, so that the next enable starts from a cleared block and
+*  the new configuration is not wiped by a late power-down.
+*
+* return:
+*  true  - Switched digital supply reported off
+*  false - Guard time expired, the block must not be re-enabled
+*
+*****************************************************************************/
+static bool SelfTest_Opamp_Disable(void)
+{
+    uint32_t guardCnt = 0U;
+
+    Cy_AutAnalog_Disable();
+
+    while ((0U != _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE))) &&
+           (guardCnt < SELFTEST_OPAMP_OFF_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    Cy_SysLib_DelayUs(SELFTEST_OPAMP_OFF_DELAY_US);
+
+    return (0U == _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE)));
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_Opamp_WaitAcStopped
+******************************************************************************
+*
+* Summary:
+*  Waits until the Autonomous Controller stops or the guard time expires.
+*
+* return:
+*  true  - Autonomous Controller stopped
+*  false - Guard time expired
+*
+*****************************************************************************/
+static bool SelfTest_Opamp_WaitAcStopped(void)
+{
+    uint32_t guardCnt = 0U;
+
+    while (Cy_AutAnalog_IsBusy() && (guardCnt < SELFTEST_OPAMP_AC_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    return !Cy_AutAnalog_IsBusy();
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_Opamp_WaitResult
+******************************************************************************
+*
+* Summary:
+*  Waits for a new conversion result on the given SAR MUX channel or until
+*  ADC_TEST_CON_TIME_uS expires.
+*
+* Parameters:
+*  uint16_t chanMask - The SAR MUX channel mask.
+*
+* return:
+*  true  - New result available
+*  false - Guard time expired
+*
+*****************************************************************************/
+static bool SelfTest_Opamp_WaitResult(uint16_t chanMask)
+{
+    uint32_t guardCnt = 0U;
+
+    while ((chanMask != (Cy_AutAnalog_SAR_GetMuxChanResultStatus(STL_OPAMP_TEST_SAR_IDX) & chanMask)) &&
+           (guardCnt < ADC_TEST_CON_TIME_uS))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    return (chanMask == (Cy_AutAnalog_SAR_GetMuxChanResultStatus(STL_OPAMP_TEST_SAR_IDX) & chanMask));
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_Opamp_Measure
+******************************************************************************
+*
+* Summary:
+*  Powers up the Autonomous Analog with the opamp test configuration,
+*  reads the selected opamp output and checks it against the accepted range.
+*
+* Parameters:
+*  uint8_t opampIdx - The opamp index.
+*  int16_t dac_code - The DAC stimulus code; used in Buffer mode.
+*  int16_t expected_res - Expected result in counts.
+*  int16_t accuracy - Accuracy in counts.
+*  const cy_stc_autanalog_t* test_setup - Autonomous Analog configuration to load.
+*  selftest_opamp_mode_t mode - Selects Buffer or PGA stimulus behavior.
+*  int32_t* measured - Receives the measured counts.
+*
+* return:
+*  OK_STATUS - Test passed
+*  ERROR_STATUS - Test failed or could not be run
+*
+*****************************************************************************/
+static uint8_t SelfTest_Opamp_Measure(uint8_t opampIdx, int16_t dac_code,
+                                      int16_t expected_res, int16_t accuracy,
+                                      const cy_stc_autanalog_t* test_setup,
+                                      selftest_opamp_mode_t mode,
+                                      int32_t* measured)
+{
+    const uint16_t chanMask = (uint16_t)(1UL << opampIdx);
+    int32_t adc_res;
+
+    /* Select the opamp: mux0Sel is the only per-opamp difference in the config */
+    stl_opamp_test_adc_seq_lp_cfg[0U].mux0Sel = opampIdx;
+
+    if (SELFTEST_OPAMP_MODE_BUFFER == mode)
+    {
+        stl_opamp_test_dac_lut[STL_OPAMP_TEST_DAC_SAMPLE_IDX] = dac_code;
+    }
+
+    Cy_AutAnalog_Enable();
+    Cy_SysLib_DelayUs(SELFTEST_OPAMP_POWERUP_US);
+
+    if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(test_setup))
+    {
+        *measured = SELFTEST_OPAMP_ERR_CONFIG;
+        return ERROR_STATUS;
+    }
+
+    if ((SELFTEST_OPAMP_MODE_BUFFER == mode) &&
+        (dac_code != Cy_AutAnalog_DAC_Data_ReadSample(STL_OPAMP_TEST_DAC_IDX,
+                                                      STL_OPAMP_TEST_DAC_SAMPLE_IDX)))
+    {
+        *measured = SELFTEST_OPAMP_ERR_DAC;
+        return ERROR_STATUS;
+    }
+
+    Cy_AutAnalog_RunControllerState(STL_OPAMP_TEST_AC_ENTRY_STATE);
+    Cy_SysLib_DelayUs(SELFTEST_OPAMP_AC_START_DELAY_US);
+
+    /* The AC stops once the blocks are ready and the first scan is done; the SAR keeps converting */
+    if (!SelfTest_Opamp_WaitAcStopped())
+    {
+        *measured = SELFTEST_OPAMP_ERR_AC_TIMEOUT;
+        return ERROR_STATUS;
+    }
+
+    /* Drop older results so the sample below is fresh */
+    Cy_AutAnalog_SAR_ClearMuxChanResultStatus(STL_OPAMP_TEST_SAR_IDX, chanMask);
+    if (!SelfTest_Opamp_WaitResult(chanMask))
+    {
+        *measured = SELFTEST_OPAMP_ERR_RESULT_TIMEOUT;
+        return ERROR_STATUS;
+    }
+
+    adc_res = Cy_AutAnalog_SAR_ReadResult(STL_OPAMP_TEST_SAR_IDX, CY_AUTANALOG_SAR_INPUT_MUX, opampIdx);
+
+    #if (ERROR_IN_OPAMP == 1)
+    adc_res = 0xFFFF;
+    #endif /* ERROR_IN_OPAMP == 1 */
+
+    *measured = adc_res;
+
+    if ((adc_res < ((int32_t)expected_res - (int32_t)accuracy)) ||
+        (adc_res > ((int32_t)expected_res + (int32_t)accuracy)))
+    {
+        return ERROR_STATUS;
+    }
+
+    return OK_STATUS;
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_Opamp_Run
+******************************************************************************
+*
+* Summary:
+*  Runs the requested OPAMP input points and reports whether the application
+*  Autonomous Analog block can safely be restored by the caller.
+*
+* Parameters:
+*  uint32_t opamp_idx - The opamp index (0..SELFTEST_AUTANALOG_OPAMP_NUM - 1).
+*  const stl_opamp_test_point_t points[] - DAC code, expected SAR result, and
+*                                          allowed deviation for each point.
+*  int32_t measured[] - Receives the result for each point; may be NULL.
+*  selftest_opamp_restore_state_t* restore_state - Receives the interrupt masks
+*                      and whether it is safe for the caller to restore the block.
+*  selftest_opamp_mode_t mode - Selects Buffer or PGA test behavior.
+*
+* return:
+*  OK_STATUS - All points passed
+*  ERROR_BAD_PARAM - Invalid arguments or index
+*  ERROR_STATUS - A point failed, the test could not be run, or the block did
+*                 not power down
+*
+*****************************************************************************/
+static uint8_t SelfTest_Opamp_Run(uint32_t opamp_idx,
+                                  const stl_opamp_test_point_t* points,
+                                  uint32_t point_count,
+                                  int32_t* measured,
+                                  const cy_stc_autanalog_t* test_setup,
+                                  selftest_opamp_mode_t mode,
+                                  selftest_opamp_restore_state_t* restore_state)
+{
+    uint8_t ret = ERROR_BAD_PARAM;
+    uint32_t point_idx;
+    bool args_ok = true;
+
+    restore_state->saved_intr_mask = 0U;
+    restore_state->saved_fifo_intr_mask = 0U;
+    restore_state->can_restore = false;
+
+    if (NULL != measured)
+    {
+        for (point_idx = 0U; (point_idx < point_count) &&
+             (point_idx < SELFTEST_AUTANALOG_OPAMP_TEST_POINTS);
+             point_idx++)
+        {
+            measured[point_idx] = -1;
+        }
+    }
+
+    if ((0U == point_count) ||
+        (point_count > SELFTEST_AUTANALOG_OPAMP_TEST_POINTS) ||
+        (opamp_idx >= SELFTEST_AUTANALOG_OPAMP_NUM) || (NULL == points) ||
+        (NULL == test_setup) ||
+        ((2U == point_count) &&
+         (points[0U].dac_code == points[1U].dac_code)))
+    {
+        args_ok = false;
+    }
+
+    for (point_idx = 0U; args_ok && (point_idx < point_count); point_idx++)
+    {
+        if ((points[point_idx].dac_code < 0) ||
+            (points[point_idx].dac_code > (int16_t)SELFTEST_AUTANALOG_OPAMP_DAC_MAX_CODE) ||
+            (points[point_idx].expected_res < 0) ||
+            (points[point_idx].accuracy < 0))
+        {
+            args_ok = false;
+        }
+    }
+
+    if (args_ok)
+    {
+        ret = ERROR_STATUS;
+
+        if (restore_state->restore_requested)
+        {
+            /* Run-time masks are not part of the configuration structure and are cleared by the disable */
+            restore_state->saved_intr_mask = Cy_AutAnalog_GetInterruptMask();
+            restore_state->saved_fifo_intr_mask = Cy_AutAnalog_FIFO_GetInterruptMask(0U);
+        }
+
+        /* Start from a cleared block regardless of what the caller left running */
+        if (!SelfTest_Opamp_Disable())
+        {
+            if (NULL != measured)
+            {
+                measured[0U] = SELFTEST_OPAMP_ERR_POWER_DOWN;
+            }
+        }
+        else
+        {
+            restore_state->can_restore = true;
+            ret = OK_STATUS;
+
+            for (point_idx = 0U; point_idx < point_count; point_idx++)
+            {
+                if (OK_STATUS == ret)
+                {
+                    int32_t adc_res = -1;
+
+                    ret = SelfTest_Opamp_Measure((uint8_t)opamp_idx,
+                                                 points[point_idx].dac_code,
+                                                 points[point_idx].expected_res,
+                                                 points[point_idx].accuracy, test_setup, mode,
+                                                 &adc_res);
+                    if (NULL != measured)
+                    {
+                        measured[point_idx] = adc_res;
+                    }
+
+                    if (!SelfTest_Opamp_Disable())
+                    {
+                        ret = ERROR_STATUS;
+                        restore_state->can_restore = false;
+                        if (NULL != measured)
+                        {
+                            measured[point_idx] = SELFTEST_OPAMP_ERR_POWER_DOWN;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return ret;
+}
+
+
+static bool SelfTest_Opamp_RestoreUserSetup(const cy_stc_autanalog_t* user_setup,
+                                            const selftest_opamp_restore_state_t* restore_state)
+{
+    bool restored = false;
+
+    if (restore_state->can_restore && (NULL != user_setup))
+    {
+        Cy_AutAnalog_Enable();
+        Cy_SysLib_DelayUs(SELFTEST_OPAMP_POWERUP_US);
+
+        if ((uint32_t)CY_AUTANALOG_SUCCESS == Cy_AutAnalog_Init(user_setup))
+        {
+            Cy_AutAnalog_SetInterruptMask(restore_state->saved_intr_mask);
+            Cy_AutAnalog_FIFO_SetInterruptMask(0U, restore_state->saved_fifo_intr_mask);
+            restored = true;
+        }
+        else
+        {
+            (void)SelfTest_Opamp_Disable();
+        }
+    }
+
+    return restored;
+}
+
+
+uint8_t SelfTests_Opamp_Buffer(uint32_t opamp_idx,
+                               const stl_opamp_test_point_t points[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS],
+                               int32_t measured[SELFTEST_AUTANALOG_OPAMP_TEST_POINTS],
+                               const cy_stc_autanalog_t* user_setup)
+{
+    selftest_opamp_restore_state_t restore_state =
+    {
+        .restore_requested = (NULL != user_setup),
+    };
+    uint8_t ret = SelfTest_Opamp_Run(opamp_idx, points,
+                                     SELFTEST_AUTANALOG_OPAMP_TEST_POINTS, measured,
+                                     &stl_opamp_test_init, SELFTEST_OPAMP_MODE_BUFFER,
+                                     &restore_state);
+
+    if ((NULL != user_setup) && restore_state.can_restore)
+    {
+        if (!SelfTest_Opamp_RestoreUserSetup(user_setup, &restore_state))
+        {
+            ret = ERROR_STATUS;
+        }
+    }
+
+    return ret;
+}
+
+
+uint8_t SelfTests_Opamp_PGA(uint32_t opamp_idx,
+                            const stl_opamp_pga_test_point_t* point,
+                            int32_t* measured,
+                            const cy_stc_autanalog_t* user_setup)
+{
+    stl_opamp_test_point_t test_point;
+    selftest_opamp_restore_state_t restore_state =
+    {
+        .restore_requested = (NULL != user_setup),
+    };
+    int32_t accuracy;
+    uint32_t state_idx;
+    uint8_t ret = ERROR_BAD_PARAM;
+
+    if (NULL != measured)
+    {
+        *measured = -1;
+    }
+
+    if ((opamp_idx < SELFTEST_AUTANALOG_OPAMP_NUM) && (NULL != point) &&
+        (point->expected_res > 0) &&
+        (point->accuracy_percent <= SELFTEST_AUTANALOG_OPAMP_PGA_PERCENT_SCALE) &&
+        ((CY_AUTANALOG_STT_CTB_OA_GAIN_2_00 == point->gain) ||
+         (CY_AUTANALOG_STT_CTB_OA_GAIN_4_00 == point->gain)))
+    {
+        for (state_idx = 0U; state_idx < STL_OPAMP_PGA_TEST_CTB_ON_STT_ROW_COUNT; state_idx++)
+        {
+            stl_opamp_pga_test_ctb_0_stt[state_idx].gainOpamp0 = point->gain;
+            stl_opamp_pga_test_ctb_0_stt[state_idx].gainOpamp1 = point->gain;
+            stl_opamp_pga_test_ctb_1_stt[state_idx].gainOpamp0 = point->gain;
+            stl_opamp_pga_test_ctb_1_stt[state_idx].gainOpamp1 = point->gain;
+        }
+
+        accuracy = ((int32_t)point->expected_res * (int32_t)point->accuracy_percent) /
+                   (int32_t)SELFTEST_AUTANALOG_OPAMP_PGA_PERCENT_SCALE;
+        test_point.dac_code = 0;
+        test_point.expected_res = point->expected_res;
+        test_point.accuracy = (int16_t)accuracy;
+
+        ret = SelfTest_Opamp_Run(opamp_idx, &test_point, 1U, measured,
+                                 &stl_opamp_pga_test_init, SELFTEST_OPAMP_MODE_PGA,
+                                 &restore_state);
+
+        if ((NULL != user_setup) && restore_state.can_restore)
+        {
+            if (!SelfTest_Opamp_RestoreUserSetup(user_setup, &restore_state))
+            {
+                ret = ERROR_STATUS;
+            }
+        }
+    }
+
+    return ret;
+}
+
+
+#endif /* defined(CLASSB_SELF_TEST_OPAMP) && defined(CY_IP_MXS22LPPASS) */
+
+
+#if defined(CLASSB_SELF_TEST_PTCOMP) && defined(CY_IP_MXS22LPPASS)
+/** Delay around the Autonomous Analog disable, uS */
+#define SELFTEST_PTCOMP_OFF_DELAY_US        (100U)
+/** Guard time for the switched digital supply to report power-down after disable, uS (0 = skip) */
+#define SELFTEST_PTCOMP_OFF_TIMEOUT_US      (1000U)
+/** Delay between starting the Autonomous Controller and polling its status, uS (0 = none) */
+#define SELFTEST_PTCOMP_AC_START_DELAY_US   (50U)
+/** Delay for the LPPASS analog blocks to power up after enable, uS */
+#define SELFTEST_PTCOMP_POWERUP_US          (250U)
+/** Guard time for the Autonomous Controller to reach its stop state, uS */
+#define SELFTEST_PTCOMP_AC_TIMEOUT_US       (5000U)
+/* Values reported through "measured" when no result was obtained */
+#define SELFTEST_PTCOMP_ERR_NOT_RUN         (-1)
+#define SELFTEST_PTCOMP_ERR_CONFIG          (-2)
+#define SELFTEST_PTCOMP_ERR_AC_TIMEOUT      (-3)
+
+static void SelfTest_PtComp_Disable(void);
+static bool SelfTest_PtComp_WaitAcStopped(void);
+static void SelfTest_PtComp_Prepare(uint8_t compIdx, bool high);
+static uint8_t SelfTest_PtComp_Measure(uint8_t compIdx, bool high, int32_t* measured);
+
+/*****************************************************************************
+* Function Name: SelfTest_PtComp_Disable
+******************************************************************************
+*
+* Summary:
+*  Disables the Autonomous Analog and waits until its switched digital supply
+*  is reported off, so that the next enable starts from a cleared block and
+*  the new configuration is not wiped by a late power-down.
+*
+*****************************************************************************/
+static void SelfTest_PtComp_Disable(void)
+{
+    uint32_t guardCnt = 0U;
+
+    Cy_AutAnalog_Disable();
+
+    while ((0U != _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE))) &&
+           (guardCnt < SELFTEST_PTCOMP_OFF_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    Cy_SysLib_DelayUs(SELFTEST_PTCOMP_OFF_DELAY_US);
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_PtComp_WaitAcStopped
+******************************************************************************
+*
+* Summary:
+*  Waits until the Autonomous Controller stops or the guard time expires.
+*
+* return:
+*  true  - Autonomous Controller stopped
+*  false - Guard time expired
+*
+*****************************************************************************/
+static bool SelfTest_PtComp_WaitAcStopped(void)
+{
+    uint32_t guardCnt = 0U;
+
+    while (Cy_AutAnalog_IsBusy() && (guardCnt < SELFTEST_PTCOMP_AC_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    return !Cy_AutAnalog_IsBusy();
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_PtComp_Prepare
+******************************************************************************
+*
+* Summary:
+*  Selects the comparator under test and sets the PRB taps of every
+*  PRB-controlled state in the State Transition Table so that the comparator
+*  output resembles the expected value. Must be called before the test
+*  configuration is loaded.
+*
+* Parameters:
+*  uint8_t compIdx - The comparator under test, only it is enabled.
+*  bool high - true: PRB output on the non-inverting input is above the other
+*              one (comparator high), false: below (comparator low).
+*
+*****************************************************************************/
+static void SelfTest_PtComp_Prepare(uint8_t compIdx, bool high)
+{
+    const uint8_t ninvPrbIdx =
+        (CY_AUTANALOG_PTCOMP_COMP_PRB_OUT1 ==
+         stl_ptcomp_test_ptc_dyn_cfg[STL_PTCOMP_TEST_DYN_IDX].ninvInpMux) ? 1U : 0U;
+    const cy_en_autanalog_prb_tap_t ninvTap = high ? STL_PTCOMP_TEST_TAP_HIGH : STL_PTCOMP_TEST_TAP_LOW;
+    const cy_en_autanalog_prb_tap_t invTap  = high ? STL_PTCOMP_TEST_TAP_LOW : STL_PTCOMP_TEST_TAP_HIGH;
+    const cy_en_autanalog_prb_tap_t tap0 = (0U == ninvPrbIdx) ? ninvTap : invTap;
+    const cy_en_autanalog_prb_tap_t tap1 = (0U == ninvPrbIdx) ? invTap : ninvTap;
+    const uint32_t numStates = sizeof(stl_ptcomp_test_prb_stt) / sizeof(stl_ptcomp_test_prb_stt[0U]);
+
+    for (uint32_t i = 0U; i < numStates; i++)
+    {
+        if (stl_ptcomp_test_prb_stt[i].unlock)
+        {
+            if (!stl_ptcomp_test_prb_stt[i].prbVref0Fw)
+            {
+                stl_ptcomp_test_prb_stt[i].prbVref0Tap = tap0;
+            }
+            if (!stl_ptcomp_test_prb_stt[i].prbVref1Fw)
+            {
+                stl_ptcomp_test_prb_stt[i].prbVref1Tap = tap1;
+            }
+        }
+
+        if (stl_ptcomp_test_ptc_stt[i].unlock)
+        {
+            stl_ptcomp_test_ptc_stt[i].enableComp0 = (0U == compIdx);
+            stl_ptcomp_test_ptc_stt[i].enableComp1 = (1U == compIdx);
+        }
+    }
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTest_PtComp_Measure
+******************************************************************************
+*
+* Summary:
+*  Powers up the Autonomous Analog with the PTComp test configuration, runs
+*  the State Transition Table and reads the comparator output.
+*
+* Parameters:
+*  uint8_t compIdx - The comparator under test.
+*  bool high - Expected comparator output.
+*  int32_t* measured - Receives the measured output (0 or 1) or a negative
+*                      error value.
+*
+* return:
+*  OK_STATUS - Measured output equals the expected one
+*  ERROR_STATUS - Output differs or the test could not be run
+*
+*****************************************************************************/
+static uint8_t SelfTest_PtComp_Measure(uint8_t compIdx, bool high, int32_t* measured)
+{
+    int32_t compOut;
+
+    SelfTest_PtComp_Prepare(compIdx, high);
+
+    Cy_AutAnalog_Enable();
+    Cy_SysLib_DelayUs(SELFTEST_PTCOMP_POWERUP_US);
+
+    if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(&stl_ptcomp_test_init))
+    {
+        *measured = SELFTEST_PTCOMP_ERR_CONFIG;
+        return ERROR_STATUS;
+    }
+
+    Cy_AutAnalog_RunControllerState(STL_PTCOMP_TEST_AC_ENTRY_STATE);
+    Cy_SysLib_DelayUs(SELFTEST_PTCOMP_AC_START_DELAY_US);
+
+    /* The AC stops after the blocks are ready and the comparator has settled */
+    if (!SelfTest_PtComp_WaitAcStopped())
+    {
+        *measured = SELFTEST_PTCOMP_ERR_AC_TIMEOUT;
+        return ERROR_STATUS;
+    }
+
+    compOut = Cy_AutAnalog_PTComp_Read(STL_PTCOMP_TEST_PTC_IDX, compIdx) ? 1 : 0;
+
+    #if ERROR_IN_PTCOMPARATOR
+    compOut = (0 == compOut) ? 1 : 0;
+    #endif /* ERROR_IN_PTCOMPARATOR */
+
+    *measured = compOut;
+
+    return ((0 != compOut) == high) ? OK_STATUS : ERROR_STATUS;
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTests_PTComparator
+******************************************************************************
+*
+* Summary:
+*  Performs the PTComp test: stops the Autonomous Analog, selects the PTComp
+*  comparator, sets the PRB taps for the expected result, loads the test
+*  configuration (two PRB outputs drive the comparator inputs), reads the
+*  comparator output and verifies it.
+*  Afterwards the Autonomous Analog is disabled and, if user_setup is
+*  provided, re-initialized with it and its block and FIFO interrupt masks
+*  are restored to the values they had before the call.
+*
+* Parameters:
+*  uint8_t comp_idx - The comparator to test (0..SELFTEST_AUTANALOG_PTCOMP_NUM - 1).
+*  uint8_t expected_res - Expected comparator output, ANALOG_COMP_RESULT1 (1)
+*                         or ANALOG_COMP_RESULT2 (0). Any non-zero value is
+*                         treated as 1.
+*  int32_t* measured - Receives the measured output (0 or 1). Negative if no
+*                      result was obtained: -1 not run (invalid comparator
+*                      index), -2 power-up or configuration load failed, -3
+*                      Autonomous Controller did not stop. May be NULL.
+*  const cy_stc_autanalog_t* user_setup - The application Autonomous Analog
+*                      configuration to restore after the test. NULL leaves
+*                      the block disabled. When provided, the block must be
+*                      enabled at the call so its interrupt masks can be read.
+*
+* return:
+*  OK_STATUS - Test passed and the user configuration was restored
+*  ERROR_STATUS - Test failed, invalid index, the test could not be run, or
+*                 the user configuration could not be restored
+*
+*****************************************************************************/
+uint8_t SelfTests_PTComparator(uint8_t comp_idx, uint8_t expected_res, int32_t* measured,
+                               const cy_stc_autanalog_t* user_setup)
+{
+    uint8_t ret = ERROR_STATUS;
+    int32_t compOut = SELFTEST_PTCOMP_ERR_NOT_RUN;
+    uint32_t savedIntrMask = 0U;
+    uint32_t savedFifoIntrMask = 0U;
+
+    if (comp_idx < SELFTEST_AUTANALOG_PTCOMP_NUM)
+    {
+        if (NULL != user_setup)
+        {
+            /* Run-time masks are not part of the configuration structure and are cleared by the disable */
+            savedIntrMask = Cy_AutAnalog_GetInterruptMask();
+            savedFifoIntrMask = Cy_AutAnalog_FIFO_GetInterruptMask(0U);
+        }
+
+        /* Start from a cleared block regardless of what the caller left running */
+        SelfTest_PtComp_Disable();
+
+        ret = SelfTest_PtComp_Measure(comp_idx, 0U != expected_res, &compOut);
+
+        SelfTest_PtComp_Disable();
+
+        if (NULL != user_setup)
+        {
+            Cy_AutAnalog_Enable();
+            Cy_SysLib_DelayUs(SELFTEST_PTCOMP_POWERUP_US);
+
+            if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(user_setup))
+            {
+                ret = ERROR_STATUS;
+            }
+            else
+            {
+                Cy_AutAnalog_SetInterruptMask(savedIntrMask);
+                Cy_AutAnalog_FIFO_SetInterruptMask(0U, savedFifoIntrMask);
+            }
+        }
+    }
+
+    if (NULL != measured)
+    {
+        *measured = compOut;
+    }
+
+    return ret;
+}
+
+
+#endif /* defined(CLASSB_SELF_TEST_PTCOMP) && defined(CY_IP_MXS22LPPASS) */
 
 
 /*****************************************************************************
@@ -1791,5 +2772,278 @@ uint8_t SelfTests_DAC_TrigIn(uint32_t adc_channel, uint32_t dac_slice, uint32_t 
 
 
 #endif /* defined(CY_IP_MXS40MCPASS) && (CY_IP_MXS40MCPASS_VERSION < 3u) */
+
+
+#if defined(CLASSB_SELF_TEST_DAC) && defined(CY_IP_MXS22LPPASS)
+#define SELFTEST_DAC_ERR_NOT_RUN (-1)
+#define SELFTEST_DAC_ERR_PWR_DN (-2)
+#define SELFTEST_DAC_ERR_CONFIG (-3)
+#define SELFTEST_DAC_ERR_DAC (-4)
+#define SELFTEST_DAC_ERR_AC_TIMEOUT (-5)
+#define SELFTEST_DAC_ERR_RESULT_TIMEOUT (-6)
+#define SELFTEST_DAC_ERR_CFG_RESTORE (-7)
+
+/** Delay around the Autonomous Analog disable, uS */
+#define STL_DAC_TEST_OFF_DELAY_US (100U)
+/** Guard time for the switched digital supply to report power-down after disable, uS */
+#define STL_DAC_TEST_PWR_DN_TIMEOUT_US (1000U)
+/** Delay for the LPPASS analog blocks to power up after enable, uS */
+#define STL_DAC_TEST_POWERUP_US (250U)
+/** Guard time for the Autonomous Controller to reach a state or its stop state, uS */
+#define STL_DAC_TEST_AC_TIMEOUT_US (5000U)
+
+static bool SelfTest_Dac_Disable(void);
+
+/*****************************************************************************
+* Function Name: SelfTest_Dac_Disable
+******************************************************************************
+*
+* Summary:
+*  Disables the Autonomous Analog and waits until its switched digital supply
+*  is reported off, so that the next enable starts from a cleared block and
+*  the new configuration is not wiped by a late power-down.
+*
+* return:
+*  true  - Switched digital supply reported off
+*  false - Guard time expired, the block must not be re-enabled
+*
+*****************************************************************************/
+static bool SelfTest_Dac_Disable(void)
+{
+    uint32_t guardCnt = 0U;
+
+    Cy_AutAnalog_Disable();
+
+    while ((0U != _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE))) &&
+           (guardCnt < STL_DAC_TEST_PWR_DN_TIMEOUT_US))
+    {
+        Cy_SysLib_DelayUs(1U);
+        guardCnt++;
+    }
+
+    Cy_SysLib_DelayUs(STL_DAC_TEST_OFF_DELAY_US);
+
+    return (0U == _FLD2VAL(ACTRLR_PWR_STATUS_SW_OK, AUTANALOG_AC_PWR_STATUS(ACTRLR_BASE)));
+}
+
+
+/*****************************************************************************
+* Function Name: SelfTests_DAC
+******************************************************************************
+*
+* Summary:
+*  Performs the DAC test for the Autonomous Analog (LPPASS) DAC: saves the
+*  application's Autonomous Analog interrupt and FIFO interrupt masks, stops
+*  the Autonomous Analog, loads the test configuration, writes expected_res
+*  to the selected DAC, reads the DAC code back, measures the DAC output with
+*  the SAR ADC MUX channel of the same index and verifies that the result is
+*  in the accuracy range. Afterwards the Autonomous Analog is disabled and,
+*  if user_setup is provided, re-initialized with it and its block and FIFO
+*  interrupt masks are restored to the values they had before the call.
+*
+* Parameters:
+*  uint8_t dac_idx - DAC under test, 0 .. SELFTEST_AUTANALOG_DAC_NUM - 1.
+*  int32_t expected_res - DAC code to write and expected SAR result in counts.
+*  int32_t accuracy - Accuracy in counts.
+*  int32_t* measured - Receives the measured counts. Negative if no result
+*                      was obtained: -1 not run, -2 the block did not power
+*                      down (before loading the test configuration or before
+*                      restoring user_setup), -3 configuration load
+*                      failed, -4 DAC read-back mismatch, -5 Autonomous
+*                      Controller did not reach the expected state or did
+*                      not stop, -6 no new conversion result within the
+*                      timeout, -7 the user configuration could not be
+*                      restored. May be NULL.
+*  const cy_stc_autanalog_t* user_setup - The application Autonomous
+*                      Analog configuration to restore after the test. NULL
+*                      leaves the block disabled. When provided, the block
+*                      must be enabled at the call so its interrupt masks can
+*                      be read.
+*
+* return:
+*  OK_STATUS - Test passed and the user configuration was restored
+*  ERROR_BAD_PARAM - dac_idx is out of range; the block is not touched and
+*                    measured is set to -1
+*  ERROR_STATUS - Test failed, the test could not be run, the block did not
+*                 power down (it is then not re-enabled and the user
+*                 configuration is not restored), or the user configuration
+*                 could not be restored
+*
+*****************************************************************************/
+uint8_t SelfTests_DAC(uint8_t dac_idx, int32_t expected_res, int32_t accuracy, int32_t* measured,
+                      const cy_stc_autanalog_t* user_setup)
+{
+    uint16_t chanMask;
+    uint32_t guardCnt;
+    int32_t dac_code;
+    int32_t adc_res = SELFTEST_DAC_ERR_NOT_RUN;
+    uint8_t status = OK_STATUS;
+    uint32_t savedIntrMask = 0U;
+    uint32_t savedFifoIntrMask = 0U;
+
+    if (dac_idx >= SELFTEST_AUTANALOG_DAC_NUM)
+    {
+        if (measured != NULL)
+        {
+            *measured = adc_res;
+        }
+        return ERROR_BAD_PARAM;
+    }
+
+    /* DACn is routed to SAR MUXn, so the DAC index is also the SAR MUX channel index */
+    chanMask = (uint16_t)(1UL << dac_idx);
+    stl_dac_test_adc_seq_lp_cfg[0U].mux0Sel = dac_idx;
+
+    /* Attach only the DAC under test, so the other DAC is neither powered nor triggered */
+    for (uint32_t dac = 0U; dac < SELFTEST_AUTANALOG_DAC_NUM; dac++)
+    {
+        stl_dac_test_cfg.dac[dac] = (dac == dac_idx) ? &stl_dac_test_dac_cfg : NULL;
+        for (uint32_t row = 0U; row < (sizeof(stl_dac_test_stt) / sizeof(stl_dac_test_stt[0U])); row++)
+        {
+            stl_dac_test_stt[row].dac[dac] = (dac == dac_idx) ? &stl_dac_test_dac_stt[row] : NULL;
+        }
+    }
+
+    if (NULL != user_setup)
+    {
+        /* Run-time masks are not part of the configuration structure and are cleared by the disable */
+        savedIntrMask = Cy_AutAnalog_GetInterruptMask();
+        savedFifoIntrMask = Cy_AutAnalog_FIFO_GetInterruptMask(0U);
+    }
+
+    /* Disable the Autonomous Analog to start from a cleared block regardless of what the caller left running */
+    if (!SelfTest_Dac_Disable())
+    {
+        adc_res = SELFTEST_DAC_ERR_PWR_DN;
+        status = ERROR_STATUS;
+    }
+
+    /* Load Autonomous Analog configuration */
+    if (OK_STATUS == status)
+    {
+        Cy_AutAnalog_Enable();
+        Cy_SysLib_DelayUs(STL_DAC_TEST_POWERUP_US);
+
+        if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(&stl_dac_test_init))
+        {
+            adc_res = SELFTEST_DAC_ERR_CONFIG;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        cy_stc_autanalog_state_t ctrlState;
+
+        /* Start the Autonomous Controller and wait until it reaches the DAC state */
+        Cy_AutAnalog_RunControllerState(STL_DAC_TEST_AC_ENTRY_STATE);
+        guardCnt = 0U;
+        (void)Cy_AutAnalog_GetControllerState(&ctrlState);
+        while ((ctrlState.ac.state != STL_DAC_TEST_AC_DAC_STATE) && (guardCnt < STL_DAC_TEST_AC_TIMEOUT_US))
+        {
+            (void)Cy_AutAnalog_GetControllerState(&ctrlState);
+            Cy_SysLib_DelayUs(1U);
+            guardCnt++;
+        }
+        if (ctrlState.ac.state != STL_DAC_TEST_AC_DAC_STATE)
+        {
+            adc_res = SELFTEST_DAC_ERR_AC_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Clear ADC channel status */
+        Cy_AutAnalog_SAR_ClearMuxChanResultStatus(STL_DAC_TEST_SAR_IDX, chanMask);
+        /* Set and check dac code */
+        Cy_AutAnalog_DAC_WriteNextSample(dac_idx, expected_res);
+        dac_code = Cy_AutAnalog_DAC_ReadNextSample(dac_idx);
+        if (dac_code != expected_res)
+        {
+            adc_res = SELFTEST_DAC_ERR_DAC;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Switch state via FW trigger, start ADC conversion */
+        Cy_AutAnalog_FwTrigger(STL_DAC_TEST_FW_TRIGGER);
+        guardCnt = 0U;
+        /* Wait for the AC stop triggered by the end of the ADC conversion */
+        while (Cy_AutAnalog_IsBusy() && (guardCnt < STL_DAC_TEST_AC_TIMEOUT_US))
+        {
+            Cy_SysLib_DelayUs(1U);
+            guardCnt++;
+        }
+        if (Cy_AutAnalog_IsBusy())
+        {
+            adc_res = SELFTEST_DAC_ERR_AC_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        /* Check ADC channel status mask */
+        if (chanMask != (Cy_AutAnalog_SAR_GetMuxChanResultStatus(STL_DAC_TEST_SAR_IDX) & chanMask))
+        {
+            adc_res = SELFTEST_DAC_ERR_RESULT_TIMEOUT;
+            status = ERROR_STATUS;
+        }
+        else
+        {
+            adc_res = Cy_AutAnalog_SAR_ReadResult(STL_DAC_TEST_SAR_IDX, CY_AUTANALOG_SAR_INPUT_MUX,
+                                                  dac_idx);
+
+            #if ERROR_IN_DAC
+            adc_res += 2*accuracy;
+            #endif
+        }
+    }
+
+    if (OK_STATUS == status)
+    {
+        if ((adc_res < (expected_res - accuracy)) || (adc_res > (expected_res + accuracy)))
+        {
+            status = ERROR_STATUS;
+        }
+    }
+
+    /* Disable again before restoring the user configuration, regardless of the test outcome */
+    if (!SelfTest_Dac_Disable())
+    {
+        /* Do not re-initialize a block that is still powering down */
+        adc_res = SELFTEST_DAC_ERR_PWR_DN;
+        status = ERROR_STATUS;
+    }
+    else if (NULL != user_setup)
+    {
+        Cy_AutAnalog_Enable();
+        Cy_SysLib_DelayUs(STL_DAC_TEST_POWERUP_US);
+
+        if ((uint32_t)CY_AUTANALOG_SUCCESS != Cy_AutAnalog_Init(user_setup))
+        {
+            adc_res = SELFTEST_DAC_ERR_CFG_RESTORE;
+            status = ERROR_STATUS;
+        }
+        else
+        {
+            Cy_AutAnalog_SetInterruptMask(savedIntrMask);
+            Cy_AutAnalog_FIFO_SetInterruptMask(0U, savedFifoIntrMask);
+        }
+    }
+
+    if (measured != NULL)
+    {
+        *measured = adc_res;
+    }
+    return status;
+}
+
+
+#endif /* defined(CLASSB_SELF_TEST_DAC) && defined(CY_IP_MXS22LPPASS) */
+
 
 /* [] END OF FILE */

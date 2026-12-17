@@ -86,6 +86,94 @@
     #define STARTUP_CFG_REGS_MODE        CFG_REGS_TO_FLASH_MODE
 #endif
 
+#if defined(SELFTEST_PSE8X_FAMILY) && defined(CY_IP_MXS22RRAMC)
+    #define SELFTEST_CFG_REGS_RRAM_BACKEND    (1u)
+#endif
+
+#if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) || defined(CY_DOXYGEN)
+/* Base of the RRAM region used to store/verify the register copies or CRC record.
+ *  Prefer the generated core-agnostic CYMEM_stl_startup_regs_nvm_* aliases when
+ *  they are visible for the active core. CM55 exports only the C-bus alias, so
+ *  fall back to CYMEM_stl_startup_regs_nvm_C_START when START is not available.
+ *  If the dedicated STL region is not configured, use the end of the generated
+ *  user_nvm region. Override CONF_REG_RRAM_NVM_ADDR_BASE / _SIZE when the
+ *  application provides another suitable RRAM region. If no region is configured,
+ *  the RRAM-backed functions return an error when called. */
+    #ifndef CONF_REG_RRAM_NVM_ADDR_BASE
+        #if defined(CYMEM_stl_startup_regs_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_stl_startup_regs_nvm_START
+        #elif defined(CYMEM_stl_startup_regs_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_stl_startup_regs_nvm_C_START
+        #elif defined(CYMEM_CM33_0_stl_startup_regs_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_stl_startup_regs_nvm_START
+        #elif defined(CYMEM_CM33_0_S_stl_startup_regs_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_S_stl_startup_regs_nvm_START
+        #elif defined(CYMEM_CM55_0_stl_startup_regs_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM55_0_stl_startup_regs_nvm_C_START
+        #elif defined(CYMEM_user_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_user_nvm_START
+        #elif defined(CYMEM_user_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_user_nvm_C_START
+        #elif defined(CYMEM_CM33_0_user_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_user_nvm_START
+        #elif defined(CYMEM_CM33_0_user_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_user_nvm_C_START
+        #elif defined(CYMEM_CM33_0_S_user_nvm_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_S_user_nvm_START
+        #elif defined(CYMEM_CM33_0_S_user_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM33_0_S_user_nvm_C_START
+        #elif defined(CYMEM_CM55_0_user_nvm_C_START)
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    CYMEM_CM55_0_user_nvm_C_START
+        #elif defined(CY_DOXYGEN)
+/** User-overridable base address of the RRAM region used for PSOC Edge E84 devices startup
+ *  configuration register persistence. When this macro is not defined by the
+ *  application, the generated stl_startup_regs_nvm region is selected if it is
+ *  available; otherwise, the generated user_nvm region is used. The register
+ *  copies or CRC record are stored at the end of the selected region.
+ *
+ * \note
+ * Applicable only for PSOC Edge E84 devices.
+ */
+            #define CONF_REG_RRAM_NVM_ADDR_BASE    (0u)
+        #endif /* if defined(CYMEM_stl_startup_regs_nvm_START) */
+    #endif /* ifndef CONF_REG_RRAM_NVM_ADDR_BASE */
+    #ifndef CONF_REG_RRAM_NVM_SIZE
+        #if defined(CYMEM_stl_startup_regs_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_stl_startup_regs_nvm_SIZE
+        #elif defined(CYMEM_CM33_0_stl_startup_regs_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM33_0_stl_startup_regs_nvm_SIZE
+        #elif defined(CYMEM_CM33_0_S_stl_startup_regs_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM33_0_S_stl_startup_regs_nvm_SIZE
+        #elif defined(CYMEM_CM55_0_stl_startup_regs_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM55_0_stl_startup_regs_nvm_SIZE
+        #elif defined(CYMEM_user_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_user_nvm_SIZE
+        #elif defined(CYMEM_CM33_0_user_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM33_0_user_nvm_SIZE
+        #elif defined(CYMEM_CM33_0_S_user_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM33_0_S_user_nvm_SIZE
+        #elif defined(CYMEM_CM55_0_user_nvm_SIZE)
+            #define CONF_REG_RRAM_NVM_SIZE         CYMEM_CM55_0_user_nvm_SIZE
+        #elif defined(CY_DOXYGEN)
+/** User-overridable size, in bytes, of the RRAM region used for PSOC Edge E84 devices startup
+ *  configuration register persistence. When this macro is not defined by the
+ *  application, the size is selected from the generated stl_startup_regs_nvm or
+ *  user_nvm region.
+ *
+ * \note
+ * Applicable only for PSOC Edge E84 devices.
+ */
+            #define CONF_REG_RRAM_NVM_SIZE         (0u)
+        #endif /* if defined(CYMEM_stl_startup_regs_nvm_SIZE) */
+    #endif /* ifndef CONF_REG_RRAM_NVM_SIZE */
+
+/** \cond INTERNAL */
+    #if defined(CONF_REG_RRAM_NVM_ADDR_BASE) && defined(CONF_REG_RRAM_NVM_SIZE)
+        #define SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED    (1u)
+    #endif
+/** \endcond */
+#endif /* if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) || defined(CY_DOXYGEN) */
+
 #if (STARTUP_CFG_REGS_MODE == CFG_REGS_CRC_MODE)
 
 /** The first byte to store before storing CRC. */
@@ -99,7 +187,21 @@
 
 
 /* Define the nonvolatile storage used to keep the startup register CRC record. */
-#if defined(SELFTEST_PSOC4_FAMILY) || defined(SELFTEST_PSOC6_FAMILY) || defined(SELFTEST_PSC3_FAMILY)
+#if defined(SELFTEST_CFG_REGS_RRAM_BACKEND)
+    #if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED)
+/** The number of RRAM bytes to store the CRC record. */
+        #define CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES   CY_RRAM_BLOCK_SIZE_BYTES
+/** The start address of the RRAM block used to store the CRC record. */
+        #define CONF_REG_RRAM_CRC_STORAGE_ADDR         \
+        (CONF_REG_RRAM_NVM_ADDR_BASE + CONF_REG_RRAM_NVM_SIZE - CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES)
+/** The byte offset for the CRC status semaphore inside the RRAM CRC block. */
+        #define CONF_REG_RRAM_CRC_SEMAPHORE_OFFSET     \
+        (CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES - CRC_STARTUP_SEMAPHORE_SHIFT)
+/** The byte offset for the stored CRC inside the RRAM CRC block. */
+        #define CONF_REG_RRAM_CRC_LO_OFFSET            \
+        (CONF_REG_RRAM_CRC_STORAGE_SIZE_BYTES - CRC_STARTUP_LO)
+    #endif /* if defined(SELFTEST_CFG_REGS_RRAM_STORAGE_CONFIGURED) */
+#elif defined(SELFTEST_PSOC4_FAMILY) || defined(SELFTEST_PSOC6_FAMILY) || defined(SELFTEST_PSC3_FAMILY)
 /** Calculates the offset address for the last row of Flash for storing the register data.*/
     #define LAST_ROW_IN_FLASH_OFFSET        ((CY_FLASH_SIZE - CY_FLASH_SIZEOF_ROW))
 /** Calculates the starting address of the last row. This value may differ depending on the device used. */
@@ -166,6 +268,7 @@
 
 /** \} group_regs_macros */
 
+#if !defined(COMPONENT_PPCA_DEVICE) || defined(CY_DOXYGEN)
 
 /***************************************
 * Function Prototypes
@@ -188,6 +291,9 @@
 * once to create the stored baseline before using this check. In
 * \ref CFG_REGS_CRC_MODE, the first successful call stores the CRC baseline and
 * returns \ref CRC_SAVED_STATUS; subsequent calls perform the comparison.
+*
+* \note
+* This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
 *
 * \return
 *  \ref OK_STATUS (0) - Test passed in CFG_REGS_TO_FLASH_MODE. <br>
@@ -226,7 +332,9 @@ void SelfTests_Init_StartUp_ConfigReg(void);
  * \{
  */
 #if (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE)
-#if (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE)
+#if defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(CY_DOXYGEN)
+cy_en_rram_status_t SelfTests_Save_StartUp_ConfigReg(void);
+#else
 /*******************************************************************************
 * Function Name: SelfTests_Save_StartUp_ConfigReg
 ****************************************************************************//**
@@ -234,6 +342,12 @@ void SelfTests_Init_StartUp_ConfigReg(void);
 *
 *  This function stores the configuration registers to nonvolatile storage.
 *
+* \note
+*  The actual return type depends on the selected backend:
+*  cy_en_rram_status_t applicable only on PSOC Edge E84 devices.
+*  cy_en_flashdrv_status_t applicable for PSOC 4, PSOC 6, PSOC Control C3, XMC7000, and XMC5000 device families.
+*
+* \note
 * Used only if STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE. <br>
 * This function must be called once after the initial PSOC power up and initialization before
 * entering the main program.
@@ -241,7 +355,13 @@ void SelfTests_Init_StartUp_ConfigReg(void);
 * be detected by the startup-register self-test, because it overwrites the
 * nonvolatile baseline used by \ref SelfTests_StartUp_ConfigReg.
 *
+* \note
+* This API is not available on the PPCA CPU cores of PSOC Control C3 M8 devices.
+*
 * \return
+*  RRAM backend: CY_RRAM_SUCCESS - Writing to RRAM is successful. <br>
+*  RRAM backend: Other cy_en_rram_status_t values - Writing to RRAM is not successful. Refer to
+*  the RRAM Driver PDL documentation for error codes. <br>
 *  Flash backend: CY_FLASH_DRV_SUCCESS - Writing to Flash is successful. <br>
 *  Flash backend: Other cy_en_flashdrv_status_t values - Writing to Flash is not successful. Refer
 *  to the Flash Driver PDL documentation for error codes.
@@ -249,9 +369,11 @@ void SelfTests_Init_StartUp_ConfigReg(void);
 *
 *******************************************************************************/
 cy_en_flashdrv_status_t SelfTests_Save_StartUp_ConfigReg(void);
-#endif /* (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE) */
+#endif /* defined(SELFTEST_CFG_REGS_RRAM_BACKEND) && !defined(CY_DOXYGEN) */
 #endif /* (STARTUP_CFG_REGS_MODE == CFG_REGS_TO_FLASH_MODE) */
 /** \} group_regs_functions */
+
+#endif /* !defined(COMPONENT_PPCA_DEVICE) || defined(CY_DOXYGEN) */
 
 /** \} group_regs */
 

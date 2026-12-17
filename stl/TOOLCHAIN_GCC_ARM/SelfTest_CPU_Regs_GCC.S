@@ -1,6 +1,7 @@
 /*******************************************************************************
 * File Name: SelfTest_CPU_Regs_GCC.s
-* Version 1.0.0
+*
+* Version: 1.0
 *
 * Description: This file contains functions to perform CPU register self test
 * using March method.
@@ -17,6 +18,7 @@
 *  CY8C624ABZI-S2D44
 *  CY8C6245LQI-S3D72
 *  XMC7200D-E272K8384
+*  PSoC Edge Device
 *******************************************************************************
 * (c) 2023-2026, Infineon Technologies AG, or an affiliate of Infineon
 * Technologies AG. All rights reserved.

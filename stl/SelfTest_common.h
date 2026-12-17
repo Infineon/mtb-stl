@@ -67,6 +67,10 @@
 #define SELFTEST_PSC3_FAMILY 1
 #endif
 
+#if defined(CY_DEVICE_PSE84)
+#define SELFTEST_PSE8X_FAMILY 1
+#endif
+
 #if (defined(CY_DEVICE_SERIES_XMC5100) || defined(CY_DEVICE_SERIES_XMC5200) || defined(CY_DEVICE_SERIES_XMC5300))
 #define SELFTEST_XMC5X_FAMILY 1
 #endif
@@ -149,6 +153,11 @@
 
 /** Timeout return status - waiting for hardware event exceeded timeout */
 #define MTB_STL_ERROR_TIMEOUT                   (10u)
+
+/** RRAM ECC injection self-test: the reserved OTP region cannot be used. It holds
+ *  content that is not a prepared pattern, or the preparation write failed or is
+ *  write protected. This is not an ECC failure. Module-scoped. */
+#define ERROR_RRAM_OTP_NOT_USABLE               (11u)
 
 /** Startup Configuration Registers self-test (CRC mode): the CRC baseline was
  *  just stored on the first run.

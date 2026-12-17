@@ -93,7 +93,7 @@ $(function(){initNavTree('stl_usage_memory_tests.html','',''); });
 <div class="contents">
 <div class="textblock"><p><a class="anchor" id="md_output_2libs_2mtb-stl_2guides_2memory-tests"></a></p>
 <p>This guide covers SRAM, Flash, stack, ECC integrity, MPU, SMPU and PPU self-tests.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md31"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md33"></a>
 SRAM test</h1>
 <p>The SRAM March or GALPAT test overwrites the memory block passed to it, so pass a region that does not contain live data, such as a dedicated reserved buffer.</p>
 <p>In the example below, <span class="tt">SRAM_TEST_START_ADDR</span> is the start of a reserved SRAM test window and <span class="tt">SRAM_RESTORE_BUFFER_ADDR</span> points to a non-overlapping buffer used to preserve overwritten data.</p>
@@ -114,8 +114,29 @@ SRAM test</h1>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__sram__enums_html_ggaf9992282cd100677d9a1130aa4c8eb3baaaa6d850256263b0d1047f2ebd5b1d68"><div class="ttname"><a href="group__group__sram__enums.html#ggaf9992282cd100677d9a1130aa4c8eb3baaaa6d850256263b0d1047f2ebd5b1d68">SRAM_MARCH_TEST_MODE</a></div><div class="ttdeci">@ SRAM_MARCH_TEST_MODE</div><div class="ttdoc">Selects March test algorithm for sram.</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.h:84</div></div>
 <div class="ttc" id="agroup__group__sram__functions_html_gab7add36c7dc17ded8d1d6390aca4be92"><div class="ttname"><a href="group__group__sram__functions.html#gab7add36c7dc17ded8d1d6390aca4be92">SelfTest_SRAM</a></div><div class="ttdeci">uint8_t SelfTest_SRAM(stl_sram_test_mode_t type, uint8_t *startAddr, uint32_t size, uint8_t *buffAddr, uint32_t buffSize)</div><div class="ttdoc">This function performs the self test on a block of RAM.</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:88</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gaf5d0a0130e8b0fc1fe309e6d8b308249"><div class="ttname"><a href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a></div><div class="ttdeci">#define ERROR_STATUS</div><div class="ttdoc">Test failed or a generic error occurred.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:95</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md32"></a>
+<div class="ttc" id="agroup__group__stl__status_html_gaf5d0a0130e8b0fc1fe309e6d8b308249"><div class="ttname"><a href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a></div><div class="ttdeci">#define ERROR_STATUS</div><div class="ttdoc">Test failed or a generic error occurred.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:99</div></div>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md34"></a>
+SRAM test on PSOC™ Edge E84 memories</h2>
+<p>On PSOC™ Edge E84 devices, <span class="tt"><a class="el" href="group__group__sram__functions.html#gab7add36c7dc17ded8d1d6390aca4be92" title="This function performs the self test on a block of RAM.">SelfTest_SRAM()</a></span> tests the CM55 instruction TCM (I-TCM), the CM55 data TCM (D-TCM), and the System SRAM shared memory (SoCMem). There are no dedicated APIs for these memories: pass the address range of the memory to <span class="tt"><a class="el" href="group__group__sram__functions.html#gab7add36c7dc17ded8d1d6390aca4be92" title="This function performs the self test on a block of RAM.">SelfTest_SRAM()</a></span>, using the addresses of the core that runs the test.</p>
+<p>The test is destructive for all three memories, so the following restrictions apply:</p>
+<ul>
+<li>Disable interrupts for the duration of the call, as in the example above, and make sure no DMA transfer reads or writes the tested region while the test runs.</li>
+<li>The tested region must not overlap the stack, the code that is running, or the backup buffer. In particular, do not run the test from the I-TCM region that it tests: if the application places code in I-TCM, the code of <span class="tt"><a class="el" href="group__group__sram__functions.html#gab7add36c7dc17ded8d1d6390aca4be92" title="This function performs the self test on a block of RAM.">SelfTest_SRAM()</a></span> and of the functions it calls must be located outside the tested range.</li>
+</ul>
+<p>The memories differ in the following way:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Memory  </th><th class="markdownTableHeadNone">Access  </th><th class="markdownTableHeadNone">Data cache  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">I-TCM  </td><td class="markdownTableBodyNone">Private to the CM55 core  </td><td class="markdownTableBodyNone">Not cached  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">D-TCM  </td><td class="markdownTableBodyNone">Private to the CM55 core  </td><td class="markdownTableBodyNone">Not cached  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">SoCMem  </td><td class="markdownTableBodyNone">Shared with other bus masters  </td><td class="markdownTableBodyNone">Cacheable for the CM55 core  </td></tr>
+</table>
+<p>I-TCM and D-TCM belong to the CM55 core and are not shared with other CPUs, so run the test on the CM55 core. They have no ECC.</p>
+<p>SoCMem is shared, so no other bus master may access the tested region during the test. When the CM55 core tests SoCMem, disable its data cache during the test, or configure the region as non-cacheable. Otherwise, reads and writes go through the cache and the test does not check the memory cells. For example, call <span class="tt">SCB_DisableDCache()</span> before the test and <span class="tt">SCB_EnableDCache()</span> after it.</p>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md35"></a>
 SRAM March test (stack-free)</h1>
 <p>These March C- or March X tests use assembly-based stack-free execution, enabling safe testing of both variable RAM and stack regions. The tests are non-destructive: original data is backed up and restored automatically.</p>
 <table class="markdownTable">
@@ -146,8 +167,8 @@ SRAM March test (stack-free)</h1>
 <div class="line">    <span class="comment">/* Handle SRAM test failure - enter safe state */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__sram__enums_html_gga547cf7de8d85224b7e7818b6d7d22907ae821ad2025372fbc3b4a5a681b454db4"><div class="ttname"><a href="group__group__sram__enums.html#gga547cf7de8d85224b7e7818b6d7d22907ae821ad2025372fbc3b4a5a681b454db4">STL_SRAM_MARCH_C_MINUS</a></div><div class="ttdeci">@ STL_SRAM_MARCH_C_MINUS</div><div class="ttdoc">March C- algorithm (10n complexity).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.h:91</div></div>
-<div class="ttc" id="agroup__group__sram__functions_html_ga9a47aed67d55700fb4cbbeeeef0a5f1d"><div class="ttname"><a href="group__group__sram__functions.html#ga9a47aed67d55700fb4cbbeeeef0a5f1d">SelfTest_SRAM_March_Full</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress, uint32_t endAddress, uint32_t blockSize, uint32_t backupAddress, stl_sram_march_mode_t mode)</div><div class="ttdoc">Full SRAM test using March algorithm (assembly implementation, no stack usage during the test).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:786</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:93</div></div>
+<div class="ttc" id="agroup__group__sram__functions_html_ga9a47aed67d55700fb4cbbeeeef0a5f1d"><div class="ttname"><a href="group__group__sram__functions.html#ga9a47aed67d55700fb4cbbeeeef0a5f1d">SelfTest_SRAM_March_Full</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_March_Full(uint32_t startAddress, uint32_t endAddress, uint32_t blockSize, uint32_t backupAddress, stl_sram_march_mode_t mode)</div><div class="ttdoc">Full SRAM test using March algorithm (assembly implementation, no stack usage during the test).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:805</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga1a8b70f2787072be26b2aa39523f09d6"><div class="ttname"><a href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a></div><div class="ttdeci">#define OK_STATUS</div><div class="ttdoc">Test passed / operation completed successfully.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:97</div></div>
 </div><!-- fragment --><p>The following is an example of incremental runtime testing using <span class="tt">SelfTest_SRAM_March_Runtime</span>. This function tests one block per call. Interrupts must be disabled for each call to prevent ISRs from accessing the block currently under test, but the critical section is bounded by <span class="tt">BLOCK_SIZE</span>. Full RAM coverage is achieved incrementally over many calls rather than in a single pass — size <span class="tt">BLOCK_SIZE</span> to keep each call within your interrupt-latency budget:</p>
 <div class="fragment"><div class="line"><span class="comment">/* State variable — must be initialized to RAM_START before first call and kept across calls */</span></div>
 <div class="line"><span class="keyword">static</span> uint32_t ramTestPosition = 0u;</div>
@@ -181,14 +202,14 @@ SRAM March test (stack-free)</h1>
 <div class="line">}</div>
 <div class="line"><span class="comment">/* ramTestPosition automatically advances; wraps to RAM_START after last block */</span></div>
 <div class="ttc" id="agroup__group__sram__enums_html_gga547cf7de8d85224b7e7818b6d7d22907a4f3e7b9184aff8e83705338e702b9031"><div class="ttname"><a href="group__group__sram__enums.html#gga547cf7de8d85224b7e7818b6d7d22907a4f3e7b9184aff8e83705338e702b9031">STL_SRAM_MARCH_X</a></div><div class="ttdeci">@ STL_SRAM_MARCH_X</div><div class="ttdoc">March X algorithm (6n complexity).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.h:93</div></div>
-<div class="ttc" id="agroup__group__sram__functions_html_gaefe7875abe7e18ff92a3e54e033bf223"><div class="ttname"><a href="group__group__sram__functions.html#gaefe7875abe7e18ff92a3e54e033bf223">SelfTest_SRAM_March_Runtime</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_March_Runtime(uint32_t startAddress, uint32_t endAddress, uint32_t *currentAddress, uint32_t blockSize, uint32_t backupAddress, stl_sram_march_mode_t mode)</div><div class="ttdoc">Runtime SRAM test using March algorithm (assembly implementation, no stack usage during the test).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:814</div></div>
+<div class="ttc" id="agroup__group__sram__functions_html_gaefe7875abe7e18ff92a3e54e033bf223"><div class="ttname"><a href="group__group__sram__functions.html#gaefe7875abe7e18ff92a3e54e033bf223">SelfTest_SRAM_March_Runtime</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_March_Runtime(uint32_t startAddress, uint32_t endAddress, uint32_t *currentAddress, uint32_t blockSize, uint32_t backupAddress, stl_sram_march_mode_t mode)</div><div class="ttdoc">Runtime SRAM test using March algorithm (assembly implementation, no stack usage during the test).</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:822</div></div>
 </div><!-- fragment --><p>The backup buffer must be located outside the test region and must be at least <span class="tt">BLOCK_SIZE</span> bytes. On the first call to <span class="tt">SelfTest_SRAM_March_Runtime</span>, the backup area itself is tested for integrity before testing the main memory region.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md33"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md36"></a>
 SRAM stack test</h1>
 <p>The SRAM stack self-test validates the RAM currently used as stack storage.</p>
 <p>In the example below, <span class="tt">STACK_TEST_TOP_ADDR</span> identifies the active stack top and <span class="tt">STACK_ALT_BASE</span> points to a non-overlapping alternate stack area reserved for backup and restore during the destructive test.</p>
 <p><span class="tt">STACK_ALT_BASE</span> must satisfy three requirements: the region must be reserved exclusively for this test and not overlap any live stack or variable data; it must be at least <span class="tt">STACK_TEST_SIZE</span> bytes; and the address must be naturally aligned to the stack-pointer alignment required by the target ABI (typically 8 bytes on Cortex-M). The test runs with interrupts disabled, so call it from a startup or maintenance context where the bounded interrupt-off period is acceptable.</p>
-<p>On ARMv8-M Mainline devices (Cortex-M33, including PSOC™ Control C3), the toolchain startup sets <span class="tt">MSPLIM</span> to <span class="tt">__StackLimit</span>. <span class="tt"><a class="el" href="group__group__sram__stack__functions.html#ga1bb789336c6379968fe9c8565f62d567" title="This function performs the self test on Stack.">SelfTest_SRAM_Stack()</a></span> switches <span class="tt">SP</span> to <span class="tt">altStackBase</span>, which is outside the stack region, so the CPU would fault unless <span class="tt">MSPLIM</span> is cleared first. The example wraps these calls in <span class="tt">#if defined(__ARM_ARCH_8M_MAIN__)</span>, which evaluates to false on PSoC™ 4, PSoC™ 6, XMC5000, and XMC7000 where the register does not exist.</p>
+<p>On ARMv8-M Mainline devices (Cortex-M33, including PSOC™ Control C3), the toolchain startup sets <span class="tt">MSPLIM</span> to <span class="tt">__StackLimit</span>. <span class="tt"><a class="el" href="group__group__sram__stack__functions.html#ga1bb789336c6379968fe9c8565f62d567" title="This function performs the self test on Stack.">SelfTest_SRAM_Stack()</a></span> switches <span class="tt">SP</span> to <span class="tt">altStackBase</span>, which is outside the stack region, so the CPU would fault unless <span class="tt">MSPLIM</span> is cleared first. The example wraps these calls in <span class="tt">#if defined(__ARM_ARCH_8M_MAIN__)</span>, which evaluates to false on PSOC™ 4, PSOC™ 6, XMC5000, and XMC7000 where the register does not exist.</p>
 <p>The following is an example of a self-test for the active stack region:</p>
 <div class="fragment"><div class="line"><span class="comment">/* ARMv8-M Mainline only: clear MSPLIM so SP can switch to altStackBase. */</span></div>
 <div class="line"><span class="preprocessor">#if defined(__ARM_ARCH_8M_MAIN__)</span></div>
@@ -211,8 +232,8 @@ SRAM stack test</h1>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Handle SRAM stack test failure */</span></div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__sram__stack__functions_html_ga1bb789336c6379968fe9c8565f62d567"><div class="ttname"><a href="group__group__sram__stack__functions.html#ga1bb789336c6379968fe9c8565f62d567">SelfTest_SRAM_Stack</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_Stack(uint8_t *stackBase, uint32_t stackSize, uint8_t *altStackBase)</div><div class="ttdoc">This function performs the self test on Stack.</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:348</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md34"></a>
+<div class="ttc" id="agroup__group__sram__stack__functions_html_ga1bb789336c6379968fe9c8565f62d567"><div class="ttname"><a href="group__group__sram__stack__functions.html#ga1bb789336c6379968fe9c8565f62d567">SelfTest_SRAM_Stack</a></div><div class="ttdeci">uint8_t SelfTest_SRAM_Stack(uint8_t *stackBase, uint32_t stackSize, uint8_t *altStackBase)</div><div class="ttdoc">This function performs the self test on Stack.</div><div class="ttdef"><b>Definition</b> SelfTest_RAM.c:367</div></div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md37"></a>
 Stack range test</h1>
 <p>The stack range self-test verifies that the initialized stack guard pattern remains intact at the monitored boundaries.</p>
 <p>In the example below, <span class="tt">STACK_RANGE_BASE_ADDR</span>, <span class="tt">STACK_RANGE_SIZE</span>, and <span class="tt">STACK_RANGE_PATTERN_SIZE</span> represent the application's monitored stack range and guard-pattern size.</p>
@@ -240,12 +261,46 @@ Stack range test</h1>
 <div class="line">                           STACK_RANGE_PATTERN_SIZE);</div>
 <div class="ttc" id="agroup__group__stack__functions_html_ga58bac912b1695dc8f230cbaddeed7cc2"><div class="ttname"><a href="group__group__stack__functions.html#ga58bac912b1695dc8f230cbaddeed7cc2">SelfTests_Init_Stack_Range</a></div><div class="ttdeci">void SelfTests_Init_Stack_Range(uint16_t *stack_address, uint16_t stack_length, uint8_t stack_pattern_blk_size)</div><div class="ttdoc">This function initializes the upper and lower stack areas with the 0xAA and 0x55 patterns.</div><div class="ttdef"><b>Definition</b> SelfTest_Stack.c:71</div></div>
 <div class="ttc" id="agroup__group__stack__functions_html_ga71379957753487128852842c734e34d0"><div class="ttname"><a href="group__group__stack__functions.html#ga71379957753487128852842c734e34d0">SelfTests_Stack_Check_Range</a></div><div class="ttdeci">uint8_t SelfTests_Stack_Check_Range(uint16_t *stack_address, uint16_t stack_length)</div><div class="ttdoc">This function performs the stack self test.</div><div class="ttdef"><b>Definition</b> SelfTest_Stack.c:140</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gad9d94bdba018d50cb609bbf58a41877f"><div class="ttname"><a href="group__group__stl__status.html#gad9d94bdba018d50cb609bbf58a41877f">ERROR_STACK_OVERFLOW</a></div><div class="ttdeci">#define ERROR_STACK_OVERFLOW</div><div class="ttdoc">Stack range bitmask flag: bottom guard corrupted (stack overflow).</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:126</div></div>
-<div class="ttc" id="agroup__group__stl__status_html_gae2438a88b3f5542e89b54cefd0f18d3a"><div class="ttname"><a href="group__group__stl__status.html#gae2438a88b3f5542e89b54cefd0f18d3a">ERROR_STACK_UNDERFLOW</a></div><div class="ttdeci">#define ERROR_STACK_UNDERFLOW</div><div class="ttdoc">Stack range bitmask flag: top guard corrupted (stack underflow).</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:130</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md35"></a>
+<div class="ttc" id="agroup__group__stl__status_html_gad9d94bdba018d50cb609bbf58a41877f"><div class="ttname"><a href="group__group__stl__status.html#gad9d94bdba018d50cb609bbf58a41877f">ERROR_STACK_OVERFLOW</a></div><div class="ttdeci">#define ERROR_STACK_OVERFLOW</div><div class="ttdoc">Stack range bitmask flag: bottom guard corrupted (stack overflow).</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:130</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gae2438a88b3f5542e89b54cefd0f18d3a"><div class="ttname"><a href="group__group__stl__status.html#gae2438a88b3f5542e89b54cefd0f18d3a">ERROR_STACK_UNDERFLOW</a></div><div class="ttdeci">#define ERROR_STACK_UNDERFLOW</div><div class="ttdoc">Stack range bitmask flag: top guard corrupted (stack underflow).</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:134</div></div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md38"></a>
+CRC-32 algorithm</h1>
+<p><span class="tt"><a class="el" href="group__group__crc__functions.html#ga2a4605e67ace81c95d5f99d6d30d0aa7" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32()</a></span>, <span class="tt"><a class="el" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32_ACC()</a></span> and <span class="tt"><a class="el" href="group__group__crc__functions.html#ga4edbf312f1f65ebc292fe9dc313f4c31" title="This function calculates CRC of one byte &quot;val&quot;.">SelfTests_CRC32_Byte()</a></span> use a table-driven 32-bit CRC with the following parameters:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Parameter  </th><th class="markdownTableHeadNone">Value  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Width  </td><td class="markdownTableBodyNone">32  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Polynomial (as used in the MSB-first table)  </td><td class="markdownTableBodyNone"><span class="tt">0xEDB88320</span>  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Initial value  </td><td class="markdownTableBodyNone"><span class="tt">0xFFFFFFFF</span> (<span class="tt">CRC32_INIT_VALUE</span>)  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Input reflected  </td><td class="markdownTableBodyNone">No (MSB-first)  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Output reflected  </td><td class="markdownTableBodyNone">No  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Final XOR  </td><td class="markdownTableBodyNone"><span class="tt">0x00000000</span>  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Check value (CRC of ASCII <span class="tt">"123456789"</span>)  </td><td class="markdownTableBodyNone"><span class="tt">0x8B120840</span>  </td></tr>
+</table>
+<p>This algorithm is not one of the standard CRC-32 presets (for example, CRC-32/ISO-HDLC or CRC-32/MPEG-2). Calculate the reference value with the parameters above and verify the tool with the check value. For any non-empty input, the 5 least significant bits of the result are always 0. All single-bit errors in the checked range are detected.</p>
+<p>The same CRC is used by the Flash test in CRC32 mode, the RRAM test in <span class="tt">RRAM_TEST_CRC32</span> mode, the Startup Configuration Registers test in <span class="tt">CFG_REGS_CRC_MODE</span>, and the external memory CRC check.</p>
+<p>The following Python function calculates the same CRC on the host:</p>
+<div class="fragment"><div class="line"><span class="keyword">def </span>stl_crc32(data: bytes, crc: int = 0xFFFFFFFF) -&gt; int:</div>
+<div class="line">    <span class="keywordflow">for</span> byte <span class="keywordflow">in</span> data:</div>
+<div class="line">        crc ^= byte &lt;&lt; 24</div>
+<div class="line">        <span class="keywordflow">for</span> _ <span class="keywordflow">in</span> range(8):</div>
+<div class="line">            crc = ((crc &lt;&lt; 1) ^ 0xEDB88320) <span class="keywordflow">if</span> (crc &amp; 0x80000000) <span class="keywordflow">else</span> (crc &lt;&lt; 1)</div>
+<div class="line">            crc &amp;= 0xFFFFFFFF</div>
+<div class="line">    <span class="keywordflow">return</span> crc</div>
+<div class="line"> </div>
+<div class="line"><span class="keyword">assert</span> stl_crc32(b<span class="stringliteral">&quot;123456789&quot;</span>) == 0x8B120840</div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md39"></a>
 Flash integrity test</h1>
 <p>For CRC32 or Fletcher64 Flash integrity checks, call <span class="tt"><a class="el" href="group__group__flash__functions.html#gae3b711352066f67fd0a6d679d105799f" title="This function checks the checksum of the Flash for the given range of Flash with the expected/referen...">SelfTest_Flash_init()</a></span> once before entering the test loop.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md36"></a>
+<p>In CRC32 mode, the checksum is the CRC described in the "CRC-32 algorithm" section above. Calculate the reference value with these parameters.</p>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md40"></a>
 Linker script requirement</h2>
 <p>The test reads a pre-computed reference checksum from a fixed location at the very end of Flash and compares it against the computed value. A dedicated section must be reserved in the linker script so this location is always allocated and never overwritten by application code:</p>
 <div class="fragment"><div class="line">CHECKSUM_SIZE = 0x00000008; /* 8 bytes for Fletcher64, or 4 bytes for CRC32 */</div>
@@ -265,13 +320,163 @@ Linker script requirement</h2>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Handle Flash integrity failure */</span></div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__flash__functions_html_gae3b711352066f67fd0a6d679d105799f"><div class="ttname"><a href="group__group__flash__functions.html#gae3b711352066f67fd0a6d679d105799f">SelfTest_Flash_init</a></div><div class="ttdeci">void SelfTest_Flash_init(uint32_t StartAddressOfFlash, uint32_t EndAddressOfFlash, uint64_t flash_ExpectedCheckSum)</div><div class="ttdoc">This function checks the checksum of the Flash for the given range of Flash with the expected/referen...</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.c:120</div></div>
-<div class="ttc" id="agroup__group__flash__functions_html_gafc0e88f293d650bf48f4d4c6ac680821"><div class="ttname"><a href="group__group__flash__functions.html#gafc0e88f293d650bf48f4d4c6ac680821">SelfTest_FlashCheckSum</a></div><div class="ttdeci">uint8_t SelfTest_FlashCheckSum(uint32_t DoubleWordsToTest)</div><div class="ttdoc">This function checks for data corruption in Flash memory using a checksum calculation.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.c:154</div></div>
-<div class="ttc" id="agroup__group__flash__macros_html_ga1e339943c02a0ed4f75d8decc76b2b2c"><div class="ttname"><a href="group__group__flash__macros.html#ga1e339943c02a0ed4f75d8decc76b2b2c">FLASH_END_ADDR</a></div><div class="ttdeci">#define FLASH_END_ADDR</div><div class="ttdoc">Define last Flash address which is used for checksum calculation.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.h:160</div></div>
-<div class="ttc" id="agroup__group__flash__macros_html_ga9c744843d4022434352c570bb674e815"><div class="ttname"><a href="group__group__flash__macros.html#ga9c744843d4022434352c570bb674e815">FLASH_DOUBLE_WORDS_TO_TEST</a></div><div class="ttdeci">#define FLASH_DOUBLE_WORDS_TO_TEST</div><div class="ttdoc">Set size of one block in Flash test.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.h:152</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md37"></a>
+<div class="ttc" id="agroup__group__flash__functions_html_gae3b711352066f67fd0a6d679d105799f"><div class="ttname"><a href="group__group__flash__functions.html#gae3b711352066f67fd0a6d679d105799f">SelfTest_Flash_init</a></div><div class="ttdeci">void SelfTest_Flash_init(uint32_t StartAddressOfFlash, uint32_t EndAddressOfFlash, uint64_t flash_ExpectedCheckSum)</div><div class="ttdoc">This function checks the checksum of the Flash for the given range of Flash with the expected/referen...</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.c:123</div></div>
+<div class="ttc" id="agroup__group__flash__functions_html_gafc0e88f293d650bf48f4d4c6ac680821"><div class="ttname"><a href="group__group__flash__functions.html#gafc0e88f293d650bf48f4d4c6ac680821">SelfTest_FlashCheckSum</a></div><div class="ttdeci">uint8_t SelfTest_FlashCheckSum(uint32_t DoubleWordsToTest)</div><div class="ttdoc">This function checks for data corruption in Flash memory using a checksum calculation.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.c:157</div></div>
+<div class="ttc" id="agroup__group__flash__macros_html_ga1e339943c02a0ed4f75d8decc76b2b2c"><div class="ttname"><a href="group__group__flash__macros.html#ga1e339943c02a0ed4f75d8decc76b2b2c">FLASH_END_ADDR</a></div><div class="ttdeci">#define FLASH_END_ADDR</div><div class="ttdoc">Define last Flash address which is used for checksum calculation.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.h:169</div></div>
+<div class="ttc" id="agroup__group__flash__macros_html_ga9c744843d4022434352c570bb674e815"><div class="ttname"><a href="group__group__flash__macros.html#ga9c744843d4022434352c570bb674e815">FLASH_DOUBLE_WORDS_TO_TEST</a></div><div class="ttdeci">#define FLASH_DOUBLE_WORDS_TO_TEST</div><div class="ttdoc">Set size of one block in Flash test.</div><div class="ttdef"><b>Definition</b> SelfTest_Flash.h:161</div></div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md41"></a>
+RRAM integrity test</h1>
+<p>The RRAM self-test validates a defined region using the running checksum API. The example below defines <span class="tt">RRAM_SECTION_START</span> and <span class="tt">RRAM_SECTION_SIZE</span> for the selected region; you can also pass dynamic values as long as they are valid.</p>
+<p>The selected range must be block-aligned and valid, with <span class="tt">startAddress &lt; endAddress</span> and both addresses aligned to <span class="tt">CY_RRAM_BLOCK_SIZE_BYTES</span>. <span class="tt"><a class="el" href="group__group__rram__functions.html#ga604ab764b5429ec4b93088942faed21c" title="Initializes the RRAM self-test state for a user-selected address range.">SelfTest_RRAM_Init()</a></span> returns <span class="tt">ERROR_BAD_PARAM</span> for invalid ranges.</p>
+<p>The test reads every block twice: the RRAM controller checks the ECC of the block, and the CPU then reads the block at the given address. The core that executes the test must therefore have read access to the range: pass the alias that matches the security state of the core (for example, <span class="tt">0x32xxxxxx</span> on the secure CM33, <span class="tt">0x22xxxxxx</span> on the non-secure CM33), and use a region that the MPC configuration assigns to that core. The test accesses the RRAM controller through <span class="tt">STL_RRAM_RRAMC</span>, the non-secure alias of <span class="tt">RRAMC0</span> by default, which matches the default PPC configuration of the BSP; define it as <span class="tt">RRAMC0</span> if the RRAMC regions of the PPC are configured as secure.</p>
+<p><span class="tt"><a class="el" href="group__group__rram__functions.html#ga2c099ec8a627b7b9337a482e28e7ac9d" title="Reads the selected RRAM region in blocks and accumulates the configured checksum (CRC-32 or Fletcher-...">SelfTest_RRAM_Checksum()</a></span> returns <span class="tt">PASS_STILL_TESTING_STATUS</span> until the final block is processed. Once the configured end address is reached, if the user calls <span class="tt"><a class="el" href="group__group__rram__functions.html#ga2c099ec8a627b7b9337a482e28e7ac9d" title="Reads the selected RRAM region in blocks and accumulates the configured checksum (CRC-32 or Fletcher-...">SelfTest_RRAM_Checksum()</a></span> again, the implementation automatically restarts from the original start address and reuses the same test state for the next pass. This restart behavior enables repeated or periodic validation of the same RRAM region without calling <span class="tt"><a class="el" href="group__group__rram__functions.html#ga604ab764b5429ec4b93088942faed21c" title="Initializes the RRAM self-test state for a user-selected address range.">SelfTest_RRAM_Init()</a></span> again. After <span class="tt">ERROR_STATUS</span> (checksum mismatch or a block with an uncorrectable ECC error), the next call also starts a new pass.</p>
+<p>The RRAM lock is shared by all RRAM users, for example, another CPU that writes RRAM. When the lock is not available within <span class="tt">STL_RRAM_LOCK_TIMEOUT_US</span> attempts, <span class="tt"><a class="el" href="group__group__rram__functions.html#ga2c099ec8a627b7b9337a482e28e7ac9d" title="Reads the selected RRAM region in blocks and accumulates the configured checksum (CRC-32 or Fletcher-...">SelfTest_RRAM_Checksum()</a></span> returns <span class="tt">MTB_STL_ERROR_TIMEOUT</span> and keeps its position: the next call reads the same block again. This is not a memory failure. Use a small number of blocks per call, and limit the number of consecutive timeouts in the application. The same status is returned when the RRAM controller stays busy after the lock was taken, so a series of consecutive timeouts can mean a hardware failure of the RRAM.</p>
+<p>In <span class="tt">RRAM_TEST_CRC32</span> mode (default), the checksum is the CRC described in the "CRC-32 algorithm" section above. Calculate the expected value with these parameters.</p>
+<div class="fragment"><div class="line">uint8_t status = <a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a>;</div>
+<div class="line">uint32_t end = RRAM_SECTION_START + RRAM_SECTION_SIZE;</div>
+<div class="line">uint32_t timeouts = 0U;</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* Expected value of the range, calculated at build time (see &quot;Expected value of the RRAM range&quot;) */</span></div>
+<div class="line"><span class="preprocessor">#if (RRAM_TEST_MODE == RRAM_TEST_FLETCHER64)</span></div>
+<div class="line"><span class="keyword">static</span> <span class="keyword">const</span> uint64_t final_checksum = 0xa720982f88786898ULL;</div>
+<div class="line"><span class="preprocessor">#else</span></div>
+<div class="line"><span class="keyword">static</span> <span class="keyword">const</span> uint64_t final_checksum = 0x3d4e6500ULL;</div>
+<div class="line"><span class="preprocessor">#endif</span></div>
+<div class="line"> </div>
+<div class="line">status = <a class="code hl_function" href="group__group__rram__functions.html#ga604ab764b5429ec4b93088942faed21c">SelfTest_RRAM_Init</a>(RRAM_SECTION_START, end, final_checksum);</div>
+<div class="line"><span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> != status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* Handle invalid RRAM range configuration */</span></div>
+<div class="line">    <span class="keywordflow">return</span> status;</div>
+<div class="line">}</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* Check a few blocks per call, so that the other users of the RRAM are not held back */</span></div>
+<div class="line"><span class="keywordflow">do</span></div>
+<div class="line">{</div>
+<div class="line">    status = <a class="code hl_function" href="group__group__rram__functions.html#ga2c099ec8a627b7b9337a482e28e7ac9d">SelfTest_RRAM_Checksum</a>(16U);</div>
+<div class="line">    <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> == status)</div>
+<div class="line">    {</div>
+<div class="line">        <span class="comment">/* Another RRAM user holds the RRAM lock; the next call continues with the same block */</span></div>
+<div class="line">        timeouts++;</div>
+<div class="line">    }</div>
+<div class="line">    <span class="keywordflow">else</span></div>
+<div class="line">    {</div>
+<div class="line">        timeouts = 0U;</div>
+<div class="line">    }</div>
+<div class="line">} <span class="keywordflow">while</span> (((<a class="code hl_define" href="group__group__stl__status.html#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a> == status) || (<a class="code hl_define" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> == status)) &amp;&amp;</div>
+<div class="line">         (timeouts &lt; 100U));</div>
+<div class="line"> </div>
+<div class="line"><span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* The range is intact. The next call starts a new pass over the same range. */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* Handle RRAM integrity failure: checksum mismatch or uncorrectable ECC error */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* The RRAM lock or the RRAM stayed busy; apply the policy of the application */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span></div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* ERROR_BAD_PARAM: the test is not initialized or the RRAM driver reported an error */</span></div>
+<div class="line">}</div>
+<div class="ttc" id="agroup__group__rram__functions_html_ga2c099ec8a627b7b9337a482e28e7ac9d"><div class="ttname"><a href="group__group__rram__functions.html#ga2c099ec8a627b7b9337a482e28e7ac9d">SelfTest_RRAM_Checksum</a></div><div class="ttdeci">uint8_t SelfTest_RRAM_Checksum(uint32_t rramBlocksToTest)</div><div class="ttdoc">Reads the selected RRAM region in blocks and accumulates the configured checksum (CRC-32 or Fletcher-...</div></div>
+<div class="ttc" id="agroup__group__rram__functions_html_ga604ab764b5429ec4b93088942faed21c"><div class="ttname"><a href="group__group__rram__functions.html#ga604ab764b5429ec4b93088942faed21c">SelfTest_RRAM_Init</a></div><div class="ttdeci">uint8_t SelfTest_RRAM_Init(uint32_t startAddress, uint32_t endAddress, uint64_t expectedChecksum)</div><div class="ttdoc">Initializes the RRAM self-test state for a user-selected address range.</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gab6d6cd34a6d13569d04fe1a3c999a24e"><div class="ttname"><a href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a></div><div class="ttdeci">#define PASS_COMPLETE_STATUS</div><div class="ttdoc">Multi-call self-test: the test completed and the final result is available.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:174</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gadc3a54eab88ff012fd5469e09afce4d7"><div class="ttname"><a href="group__group__stl__status.html#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a></div><div class="ttdeci">#define PASS_STILL_TESTING_STATUS</div><div class="ttdoc">Multi-call self-test (Flash, Clock, Configuration Registers, I2C, UART, SPI): the test is still runni...</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:172</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_gaf72a0ee4b35fb7b2423fc3071517ede5"><div class="ttname"><a href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a></div><div class="ttdeci">#define MTB_STL_ERROR_TIMEOUT</div><div class="ttdoc">Timeout return status - waiting for hardware event exceeded timeout.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:155</div></div>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md42"></a>
+Expected value of the RRAM range</h2>
+<p>Calculate the expected value at build time over the bytes that are programmed into the range, and program it together with the application. The test compares it with the checksum that it calculates at run time. Use the algorithm described in the "CRC-32 algorithm" section above, or Fletcher-64 if <span class="tt">RRAM_TEST_MODE</span> selects it.</p>
+<ul>
+<li>Calculate the value over the whole range <span class="tt">[startAddress, endAddress)</span>. Erased RRAM reads <span class="tt">0x00</span>: use <span class="tt">0x00</span> for every byte of the range that the hex files do not program, for example the alignment padding at the end of a section.</li>
+<li>Exclude from the range everything that changes after programming: application data in RRAM, areas written by a bootloader (for example, the image trailer or swap status), and the OTP blocks of the RRAM ECC injection test.</li>
+<li>After a firmware update that changes the range, program the matching expected value with it.</li>
+</ul>
+<p>On PSOC™ Edge, the secure image is signed after the build. Signing adds the image header and trailer but does not move the payload. Where the data and the expected value are placed determines whether the image signature also protects them:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Checked range  </th><th class="markdownTableHeadNone">Expected value  </th><th class="markdownTableHeadNone">Calculated  </th><th class="markdownTableHeadNone">Typical use  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Data in RRAM outside the signed image, in its own hex file that is merged with the signed image  </td><td class="markdownTableBodyNone">Constant in the signed image  </td><td class="markdownTableBodyNone">Post-build step, before signing  </td><td class="markdownTableBodyNone">Image in external memory, constant data in RRAM  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Section of a signed image that runs from RRAM  </td><td class="markdownTableBodyNone">Constant in the same image, outside the range  </td><td class="markdownTableBodyNone">Post-build step, before signing  </td><td class="markdownTableBodyNone">Image in RRAM. The range must not contain the image header, the trailer, or the expected value  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">The complete signed image in RRAM, including the header and trailer  </td><td class="markdownTableBodyNone">In RRAM outside the image  </td><td class="markdownTableBodyNone">After signing  </td><td class="markdownTableBodyNone">Check of a complete image, for example a bootloader in RRAM  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Data in RRAM  </td><td class="markdownTableBodyNone">In RRAM or in an unsigned image  </td><td class="markdownTableBodyNone">Any time  </td><td class="markdownTableBodyNone">No protection of the values by a signature is required  </td></tr>
+</table>
+<p>The image signature is verified only at boot, and only when boot-time verification is enabled by the Extended Boot policy or by a bootloader. The run-time test is required independently of the signature: it detects changes of the memory after boot.</p>
+<p>On a multi-core device, each core can test the ranges that it can read: pass the alias that matches the core (for example, <span class="tt">0x32xxxxxx</span> on the secure CM33, <span class="tt">0x22xxxxxx</span> on the non-secure CM33, <span class="tt">0x02xxxxxx</span> on CM55), and use a region that the MPC configuration assigns to that core. The cores share the RRAM lock: while another core writes RRAM, expect <span class="tt">MTB_STL_ERROR_TIMEOUT</span> and call the test again.</p>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md43"></a>
+External memory CRC (PSOC™ Edge)</h1>
+<p>On PSOC™ Edge E84, the STL does not provide a dedicated self-test for the external flash connected through SMIF. To check the integrity of the external flash content, calculate a CRC over an address range with <span class="tt"><a class="el" href="group__group__crc__functions.html#ga2a4605e67ace81c95d5f99d6d30d0aa7" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32()</a></span> or <span class="tt"><a class="el" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32_ACC()</a></span> and compare it with a reference value calculated at development time. The CRC is described in the "CRC-32 algorithm" section above.</p>
+<p>The application owns the complete check:</p>
+<ul>
+<li>The application calculates the reference CRC at development time, for example, as a post-build step, and stores it outside the checked range.</li>
+<li>The application selects the range, how often to run the check, and the reaction to a mismatch.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md44"></a>
+Usage</h2>
+<p><span class="tt"><a class="el" href="group__group__crc__functions.html#ga2a4605e67ace81c95d5f99d6d30d0aa7" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32()</a></span> calculates the CRC of a range in one call. <span class="tt"><a class="el" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32_ACC()</a></span> continues a running CRC, so a large range can be checked in chunks, for example, one chunk per main loop pass. Start with <span class="tt">CRC32_INIT_VALUE</span> and pass the returned value to the next call; the final result is the same as one <span class="tt"><a class="el" href="group__group__crc__functions.html#ga2a4605e67ace81c95d5f99d6d30d0aa7" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32()</a></span> call over the whole range.</p>
+<p>The following example checks a range in chunks of 4 KB:</p>
+<div class="fragment"><div class="line"><span class="preprocessor">#define EXT_FLASH_CRC_CHUNK_SIZE    (4096UL)</span></div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* Call periodically with the same range. Returns PASS_STILL_TESTING_STATUS until the whole range</span></div>
+<div class="line"><span class="comment"> * is checked, then PASS_COMPLETE_STATUS or ERROR_STATUS, and starts the next pass on the next call.</span></div>
+<div class="line"><span class="comment"> * Returns ERROR_BAD_PARAM and restarts the pass for an empty range or a range shorter than</span></div>
+<div class="line"><span class="comment"> * the part already checked. */</span></div>
+<div class="line">uint8_t app_ext_flash_crc_step(uint32_t start, uint32_t size, uint32_t reference)</div>
+<div class="line">{</div>
+<div class="line">    <span class="keyword">static</span> uint32_t offset = 0UL;</div>
+<div class="line">    <span class="keyword">static</span> uint32_t crc = <a class="code hl_define" href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a>;</div>
+<div class="line">    uint8_t status = <a class="code hl_define" href="group__group__stl__status.html#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a>;</div>
+<div class="line"> </div>
+<div class="line">    <span class="keywordflow">if</span> ((size == 0UL) || (offset &gt;= size))</div>
+<div class="line">    {</div>
+<div class="line">        offset = 0UL;</div>
+<div class="line">        crc = <a class="code hl_define" href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a>;</div>
+<div class="line">        status = <a class="code hl_define" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a>;</div>
+<div class="line">    }</div>
+<div class="line">    <span class="keywordflow">else</span></div>
+<div class="line">    {</div>
+<div class="line">        uint32_t chunk = size - offset;</div>
+<div class="line"> </div>
+<div class="line">        <span class="keywordflow">if</span> (chunk &gt; EXT_FLASH_CRC_CHUNK_SIZE)</div>
+<div class="line">        {</div>
+<div class="line">            chunk = EXT_FLASH_CRC_CHUNK_SIZE;</div>
+<div class="line">        }</div>
+<div class="line"> </div>
+<div class="line">        crc = <a class="code hl_function" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245">SelfTests_CRC32_ACC</a>(crc, start + offset, chunk);</div>
+<div class="line">        offset += chunk;</div>
+<div class="line"> </div>
+<div class="line">        <span class="keywordflow">if</span> (offset &gt;= size)</div>
+<div class="line">        {</div>
+<div class="line">            status = (crc == reference) ? <a class="code hl_define" href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a> : <a class="code hl_define" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a>;</div>
+<div class="line">            offset = 0UL;</div>
+<div class="line">            crc = <a class="code hl_define" href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a>;</div>
+<div class="line">        }</div>
+<div class="line">    }</div>
+<div class="line"> </div>
+<div class="line">    <span class="keywordflow">return</span> status;</div>
+<div class="line">}</div>
+<div class="ttc" id="agroup__group__crc__functions_html_ga8958b59bd233daecf7b005f9e9e67245"><div class="ttname"><a href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245">SelfTests_CRC32_ACC</a></div><div class="ttdeci">uint32_t SelfTests_CRC32_ACC(uint32_t crc, uint32_t BaseAdress, uint32_t len)</div><div class="ttdoc">This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.</div><div class="ttdef"><b>Definition</b> SelfTest_CRC_calc.c:199</div></div>
+<div class="ttc" id="agroup__group__crc__macros_html_ga5ff91b2ac1daaff702f87e2d302e7b42"><div class="ttname"><a href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a></div><div class="ttdeci">#define CRC32_INIT_VALUE</div><div class="ttdoc">Initial value for CRC-32.</div><div class="ttdef"><b>Definition</b> SelfTest_CRC_calc.h:98</div></div>
+<div class="ttc" id="agroup__group__stl__status_html_ga63a823f81897c011cdae5d765a12f379"><div class="ttname"><a href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a></div><div class="ttdeci">#define ERROR_BAD_PARAM</div><div class="ttdoc">A bad input parameter was passed to a self-test API.</div><div class="ttdef"><b>Definition</b> SelfTest_common.h:152</div></div>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md45"></a>
+Limitations</h2>
+<ul>
+<li>The functions do not check the address range. The range must be mapped and readable by the calling core, and its security attributes must allow access from the calling security domain; otherwise, a bus fault occurs.</li>
+<li>The CRC is calculated byte by byte, so the execution time grows linearly with the range size. Use <span class="tt"><a class="el" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245" title="This function calculates CRC of memory area defined in parameters &quot;BaseAdress&quot; and &quot;len&quot;.">SelfTests_CRC32_ACC()</a></span> in chunks to limit the execution time per call.</li>
+<li>The external flash must be memory-mapped (SMIF in XIP mode). The application configures SMIF and XIP before the check.</li>
+<li>If the range is cached, make sure that the CRC reads the flash content and not stale cache lines, for example, read through a non-cacheable address alias or invalidate the cache for the range before the check.</li>
+</ul>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md46"></a>
 ECC tests</h1>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md38"></a>
+<p>The ECC self-tests are not available on the PPCA CPU cores of PSOC™ Control C3 M8 devices. Run them on the Main core.</p>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md47"></a>
 Flash ECC test</h2>
 <p>The Flash ECC self-test validates Flash ECC fault detection on a reserved, row-aligned Flash address.</p>
 <p><b>This test rewrites the Flash row containing <span class="tt">FLASH_ECC_TEST_ADDR</span>.</b> The application must ensure the chosen row does not hold any data that must survive the test — for example by reserving a dedicated row in the linker script, placing a scratch variable there with the appropriate section attribute, or using any blank row that is provably not reached by application code.</p>
@@ -284,9 +489,9 @@ Flash ECC test</h2>
 <div class="line">{</div>
 <div class="line">    <span class="comment">/* Handle Flash ECC test failure */</span></div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__ecc__enums_html_gga110785fcd11cb40d50cc90ef773f054da1a6e60e013ac26460d61768446115c17"><div class="ttname"><a href="group__group__ecc__enums.html#gga110785fcd11cb40d50cc90ef773f054da1a6e60e013ac26460d61768446115c17">CY_ECC_NC_ERROR</a></div><div class="ttdeci">@ CY_ECC_NC_ERROR</div><div class="ttdoc">Non correctable error injection.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:199</div></div>
+<div class="ttc" id="agroup__group__ecc__enums_html_gga110785fcd11cb40d50cc90ef773f054da1a6e60e013ac26460d61768446115c17"><div class="ttname"><a href="group__group__ecc__enums.html#gga110785fcd11cb40d50cc90ef773f054da1a6e60e013ac26460d61768446115c17">CY_ECC_NC_ERROR</a></div><div class="ttdeci">@ CY_ECC_NC_ERROR</div><div class="ttdoc">Non correctable error injection.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:210</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gaf52bf5477e3c67809545b40a02ae470d"><div class="ttname"><a href="group__group__ecc__functions.html#gaf52bf5477e3c67809545b40a02ae470d">SelfTest_ECC_Flash</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Flash(uint32_t addr, cy_en_ecc_error_mode_t eccErrorMode)</div><div class="ttdoc">Performs ECC hardware self-test for Flash memory on PSOC Control devices.</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md39"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md48"></a>
 Runtime Flash ECC test</h2>
 <p>Available when built with <span class="tt">SELFTEST_ECC_MODE=STL_ECC_MODE_RUNTIME</span>. In this mode the application owns the ECC register configuration, SysFault ISR, NVIC, and CPU fault hook. STL verifies configuration and decodes captured evidence.</p>
 <p>Configure and verify the Flash ECC registers once at startup:</p>
@@ -302,7 +507,7 @@ Runtime Flash ECC test</h2>
 <div class="line">__DSB();</div>
 <div class="line">__ISB();</div>
 <div class="line"><span class="keywordflow">return</span> <a class="code hl_function" href="group__group__ecc__functions.html#gac616bedb378d198d6a36df5b12abe01b">SelfTest_ECC_Flash_ConfigVerify</a>(&amp;cfg);</div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__cfg__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__cfg__t">stl_ecc_flash_cfg_t</a></div><div class="ttdoc">Flash ECC runtime configuration contract.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:238</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__cfg__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__cfg__t">stl_ecc_flash_cfg_t</a></div><div class="ttdoc">Flash ECC runtime configuration contract.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:249</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gac616bedb378d198d6a36df5b12abe01b"><div class="ttname"><a href="group__group__ecc__functions.html#gac616bedb378d198d6a36df5b12abe01b">SelfTest_ECC_Flash_ConfigVerify</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Flash_ConfigVerify(const stl_ecc_flash_cfg_t *expected)</div><div class="ttdoc">Verifies that the Flash ECC configuration still matches the expected contract.</div></div>
 </div><!-- fragment --><p>Then route both Flash ECC fault sources to your own SysFault ISR:</p>
 <div class="fragment"><div class="line"><span class="keyword">static</span> <span class="keyword">const</span> cy_stc_SysFault_t faultCfg =</div>
@@ -360,8 +565,8 @@ Runtime Flash ECC test</h2>
 <div class="line">}</div>
 <div class="line"> </div>
 <div class="line">NVIC_SystemReset(); <span class="comment">/* any other fault: no safe resume */</span></div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__event__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__event__t">stl_ecc_flash_event_t</a></div><div class="ttdoc">Decoded Flash ECC event.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:263</div></div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__snapshot__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__snapshot__t">stl_ecc_flash_snapshot_t</a></div><div class="ttdoc">Hardware evidence captured for one FAULT_STRUCT0 record.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:253</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__event__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__event__t">stl_ecc_flash_event_t</a></div><div class="ttdoc">Decoded Flash ECC event.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:274</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__flash__snapshot__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__flash__snapshot__t">stl_ecc_flash_snapshot_t</a></div><div class="ttdoc">Hardware evidence captured for one FAULT_STRUCT0 record.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:264</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_ga67be6bdfc7fce9a699a92ed26597530e"><div class="ttname"><a href="group__group__ecc__functions.html#ga67be6bdfc7fce9a699a92ed26597530e">SelfTest_ECC_Flash_Decode</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Flash_Decode(const stl_ecc_flash_snapshot_t *snapshot, stl_ecc_flash_event_t *event)</div><div class="ttdoc">Decodes a captured fault record into a Flash ECC event.</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gabf69816225fbf734a46a26a2862794b6"><div class="ttname"><a href="group__group__ecc__functions.html#gabf69816225fbf734a46a26a2862794b6">SelfTest_ECC_Flash_SnapshotCapture</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Flash_SnapshotCapture(stl_ecc_flash_snapshot_t *snapshot)</div><div class="ttdoc">Captures the fault record and Flash ECC register evidence for one event.</div></div>
 </div><!-- fragment --><p>Once the fault hook resumes execution, the pending record is drained and decoded from the SysFault ISR:</p>
@@ -381,7 +586,7 @@ Runtime Flash ECC test</h2>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gafe997bd2c08c079694a1d999c5076869"><div class="ttname"><a href="group__group__ecc__functions.html#gafe997bd2c08c079694a1d999c5076869">SelfTest_ECC_Flash_Accumulate</a></div><div class="ttdeci">void SelfTest_ECC_Flash_Accumulate(stl_ecc_flash_counters_t *counters, const stl_ecc_flash_event_t *event)</div><div class="ttdoc">Adds one decoded event to a set of application-owned counters.</div></div>
 </div><!-- fragment --><p><b>Threshold/counter semantics</b>: <span class="tt">ECCTHRESHOLD = 0</span> is not supported (reset default <span class="tt">0xFF</span>); <span class="tt">main_c</span> fires on the (N+1)-th corrected error; <span class="tt">ECC1CNT</span> saturates and only the application may clear it.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md40"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md49"></a>
 RAM ECC test</h2>
 <p>The RAM ECC self-test validates SRAM ECC fault detection on a valid RAM target address.</p>
 <p>Define <span class="tt">RAM_ECC_TEST_ADDR</span> in the application so that it points to an SRAM location reserved for ECC injection during the test.</p>
@@ -393,7 +598,7 @@ RAM ECC test</h2>
 <div class="line">    <span class="comment">/* Handle RAM ECC test failure */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gac1dbb00ad9ea284e92ecd81a04f45ca1"><div class="ttname"><a href="group__group__ecc__functions.html#gac1dbb00ad9ea284e92ecd81a04f45ca1">SelfTest_ECC_Ram</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Ram(uint32_t addr, cy_en_ecc_error_mode_t eccErrorMode)</div><div class="ttdoc">Performs ECC hardware self-test for RAM memory on PSOC Control devices.</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md41"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md50"></a>
 Runtime RAM ECC test</h2>
 <p>Available when built with <span class="tt">SELFTEST_ECC_MODE=STL_ECC_MODE_RUNTIME</span>. The application owns the RAMC and SysFault configuration, NVIC, ISR, fault-record acknowledgement, and monitoring policy. STL verifies RAMC configuration, captures and decodes evidence, updates caller-owned counters, and provides the destructive stimulus.</p>
 <p>Before enabling RAM checking at boot, configure each RAMC with ECC generation enabled and checking disabled, then initialize every ECC-protected RAM region that the startup code did not write. This includes unused initial stack space; do not overwrite frames at or above the current MSP. Enable checking only after that initialization is complete. Repeat the startup pattern for each RAMC instance used by the application.</p>
@@ -468,7 +673,7 @@ Runtime RAM ECC test</h2>
 <div class="line">}</div>
 <div class="line"><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="keywordflow">return</span> status;</div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__cfg__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__cfg__t">stl_ecc_ram_cfg_t</a></div><div class="ttdoc">RAM ECC runtime configuration contract for one RAMC instance.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:285</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__cfg__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__cfg__t">stl_ecc_ram_cfg_t</a></div><div class="ttdoc">RAM ECC runtime configuration contract for one RAMC instance.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:296</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gab3a9b25c8470112986d99139e5f6bc96"><div class="ttname"><a href="group__group__ecc__functions.html#gab3a9b25c8470112986d99139e5f6bc96">SelfTest_ECC_Ram_ConfigVerify</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Ram_ConfigVerify(RAMC_Type *ramc, const stl_ecc_ram_cfg_t *expected)</div><div class="ttdoc">Verifies the RAM ECC runtime configuration for one RAMC instance without writing any hardware registe...</div></div>
 </div><!-- fragment --><p>Then route both correctable and non-correctable sources to an application-owned SysFault ISR:</p>
 <div class="fragment"><div class="line"><span class="keyword">static</span> cy_stc_SysFault_t faultCfg =</div>
@@ -509,8 +714,8 @@ Runtime RAM ECC test</h2>
 <div class="line">    <a class="code hl_function" href="group__group__ecc__functions.html#gaa0932c700a07d76cad55660435b2bab2">SelfTest_ECC_Ram_Accumulate</a>(&amp;ecc_ram_app_managed_counters, &amp;event);</div>
 <div class="line">    Cy_SysFault_ClearStatus(FAULT_STRUCT0);</div>
 <div class="line">}</div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__event__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__event__t">stl_ecc_ram_event_t</a></div><div class="ttdoc">Decoded RAM ECC event.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:304</div></div>
-<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__snapshot__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__snapshot__t">stl_ecc_ram_snapshot_t</a></div><div class="ttdoc">Hardware evidence captured for one FAULT_STRUCT0 record.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:293</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__event__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__event__t">stl_ecc_ram_event_t</a></div><div class="ttdoc">Decoded RAM ECC event.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:315</div></div>
+<div class="ttc" id="agroup__group__ecc__data__structures_html_structstl__ecc__ram__snapshot__t"><div class="ttname"><a href="group__group__ecc__data__structures.html#structstl__ecc__ram__snapshot__t">stl_ecc_ram_snapshot_t</a></div><div class="ttdoc">Hardware evidence captured for one FAULT_STRUCT0 record.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:304</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_ga0454d103d6e0f6a91fd19a331e86112a"><div class="ttname"><a href="group__group__ecc__functions.html#ga0454d103d6e0f6a91fd19a331e86112a">SelfTest_ECC_Ram_Decode</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Ram_Decode(const stl_ecc_ram_snapshot_t *snapshot, stl_ecc_ram_event_t *event)</div><div class="ttdoc">Decodes captured RAM ECC evidence.</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gaa0932c700a07d76cad55660435b2bab2"><div class="ttname"><a href="group__group__ecc__functions.html#gaa0932c700a07d76cad55660435b2bab2">SelfTest_ECC_Ram_Accumulate</a></div><div class="ttdeci">void SelfTest_ECC_Ram_Accumulate(stl_ecc_ram_counters_t *counters, const stl_ecc_ram_event_t *event)</div><div class="ttdoc">Adds a decoded RAM ECC event to caller-owned saturating counters.</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gaaeaa9025aed29562ebb13ce085536839"><div class="ttname"><a href="group__group__ecc__functions.html#gaaeaa9025aed29562ebb13ce085536839">SelfTest_ECC_Ram_SnapshotCapture</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Ram_SnapshotCapture(stl_ecc_ram_snapshot_t *snapshot)</div><div class="ttdoc">Captures one FAULT_STRUCT0 record and RAM ECC register evidence.</div></div>
@@ -522,14 +727,138 @@ Runtime RAM ECC test</h2>
 <div class="line">(void)<a class="code hl_function" href="group__group__ecc__functions.html#gaf2610d9c03a67fda67df9e8e609e0436">SelfTest_ECC_Ram_Provoke</a>(RAMC0,</div>
 <div class="line">                               (uint32_t)&amp;ecc_ram_app_managed_test_word,</div>
 <div class="line">                               <a class="code hl_enumvalue" href="group__group__ecc__enums.html#gga0823fb5f310600fe9dbc21eaf06d2924a484ddb5d7ddf1314dbe5ece4119cee1a">STL_ECC_RAM_INJECT_NON_CORRECTABLE</a>);</div>
-<div class="ttc" id="agroup__group__ecc__enums_html_gga0823fb5f310600fe9dbc21eaf06d2924a484ddb5d7ddf1314dbe5ece4119cee1a"><div class="ttname"><a href="group__group__ecc__enums.html#gga0823fb5f310600fe9dbc21eaf06d2924a484ddb5d7ddf1314dbe5ece4119cee1a">STL_ECC_RAM_INJECT_NON_CORRECTABLE</a></div><div class="ttdeci">@ STL_ECC_RAM_INJECT_NON_CORRECTABLE</div><div class="ttdoc">Two data-bit mismatch.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:224</div></div>
-<div class="ttc" id="agroup__group__ecc__enums_html_gga0823fb5f310600fe9dbc21eaf06d2924a69ea16fe9fe409df1fcd64f13e8299ec"><div class="ttname"><a href="group__group__ecc__enums.html#gga0823fb5f310600fe9dbc21eaf06d2924a69ea16fe9fe409df1fcd64f13e8299ec">STL_ECC_RAM_INJECT_CORRECTABLE</a></div><div class="ttdeci">@ STL_ECC_RAM_INJECT_CORRECTABLE</div><div class="ttdoc">One data-bit mismatch.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:223</div></div>
+<div class="ttc" id="agroup__group__ecc__enums_html_gga0823fb5f310600fe9dbc21eaf06d2924a484ddb5d7ddf1314dbe5ece4119cee1a"><div class="ttname"><a href="group__group__ecc__enums.html#gga0823fb5f310600fe9dbc21eaf06d2924a484ddb5d7ddf1314dbe5ece4119cee1a">STL_ECC_RAM_INJECT_NON_CORRECTABLE</a></div><div class="ttdeci">@ STL_ECC_RAM_INJECT_NON_CORRECTABLE</div><div class="ttdoc">Two data-bit mismatch.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:235</div></div>
+<div class="ttc" id="agroup__group__ecc__enums_html_gga0823fb5f310600fe9dbc21eaf06d2924a69ea16fe9fe409df1fcd64f13e8299ec"><div class="ttname"><a href="group__group__ecc__enums.html#gga0823fb5f310600fe9dbc21eaf06d2924a69ea16fe9fe409df1fcd64f13e8299ec">STL_ECC_RAM_INJECT_CORRECTABLE</a></div><div class="ttdeci">@ STL_ECC_RAM_INJECT_CORRECTABLE</div><div class="ttdoc">One data-bit mismatch.</div><div class="ttdef"><b>Definition</b> SelfTest_ECC.h:234</div></div>
 <div class="ttc" id="agroup__group__ecc__functions_html_gaf2610d9c03a67fda67df9e8e609e0436"><div class="ttname"><a href="group__group__ecc__functions.html#gaf2610d9c03a67fda67df9e8e609e0436">SelfTest_ECC_Ram_Provoke</a></div><div class="ttdeci">uint8_t SelfTest_ECC_Ram_Provoke(RAMC_Type *ramc, uint32_t wordAddr, stl_ecc_ram_inject_mode_t mode)</div><div class="ttdoc">Destructively provokes a RAM ECC event in an application-owned sacrificial word, then repairs the wor...</div></div>
-</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md42"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md51"></a>
+RRAM ECC monitoring (PSOC™ Edge)</h2>
+<p>Available on PSOC™ Edge E84 (RRAM controller IP version 1). The test reads a range of the RRAM block by block and reports the ECC status of every 16-byte block: corrected errors (1, 2 or 3 bits), uncorrectable errors and ECC address mismatch errors. It does not compare data, does not write and does not provoke any error. It is a separate test from the RRAM integrity test above and can be used together with it.</p>
+<p>An ordinary read does not show a corrected error, and an uncorrectable block or an address mismatch ends in a bus fault of the read. The test therefore reads each block with the indirect sequence of the RRAM controller without starting the write, and takes the ECC status flags of that internal read while it holds the RRAM lock. Uncorrectable errors and address mismatches are reported in the state of the scan and no bus fault occurs.</p>
+<p>The range must be 16-byte aligned (<span class="tt">CY_RRAM_BLOCK_SIZE_BYTES</span>), <span class="tt">startAddress</span> must be lower than <span class="tt">endAddress</span>, and the whole range must lie in the MAIN region or in the General OTP region. <span class="tt"><a class="el" href="group__group__rram__ecc__functions.html#ga6c07736a7880da1373c6ef3c554569d4" title="Reads the next blocks of the range and records their ECC status in the state.">SelfTest_RRAM_Ecc_Scan()</a></span> returns <span class="tt">ERROR_BAD_PARAM</span> otherwise. The addresses are the ones the executing core uses to access the RRAM, so the range must be accessible to that core.</p>
+<p>Use the API like <span class="tt"><a class="el" href="group__group__sram__functions.html#gaefe7875abe7e18ff92a3e54e033bf223" title="Runtime SRAM test using March algorithm (assembly implementation, no stack usage during the test).">SelfTest_SRAM_March_Runtime()</a></span>: the application owns the state of the scan (<span class="tt"><a class="el" href="group__group__rram__ecc__data__structures.html#structstl__rram__ecc__state__t" title="State and findings of a scan of a range with SelfTest_RRAM_Ecc_Scan().">stl_rram_ecc_state_t</a></span>), initializes it to zero once and passes it with the range to every call of <span class="tt"><a class="el" href="group__group__rram__ecc__functions.html#ga6c07736a7880da1373c6ef3c554569d4" title="Reads the next blocks of the range and records their ECC status in the state.">SelfTest_RRAM_Ecc_Scan()</a></span>. The state holds the position and the findings, so the module has no state of its own, and several ranges can be scanned independently with one state each. Keep the range and the state unchanged between the calls of one scan, and do not write to the state. A call after the last block of a pass starts the next pass and clears the counters of the state, so copy the findings of a pass before that call.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Return value of <span class="tt"><a class="el" href="group__group__rram__ecc__functions.html#ga6c07736a7880da1373c6ef3c554569d4" title="Reads the next blocks of the range and records their ECC status in the state.">SelfTest_RRAM_Ecc_Scan()</a></span>  </th><th class="markdownTableHeadNone">Meaning  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">PASS_STILL_TESTING_STATUS</span>  </td><td class="markdownTableBodyNone">The pass is not finished and no faulty block was found so far  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">PASS_COMPLETE_STATUS</span>  </td><td class="markdownTableBodyNone">The whole range was read without an uncorrectable error or an address mismatch. Corrected errors may be in the state  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_STATUS</span>  </td><td class="markdownTableBodyNone">A block with an uncorrectable error or an address mismatch was found in this call, or in an earlier call of the pass that this call finished. <span class="tt">firstFaultyAddress</span> of the state is the first such block. The scan continues after that block  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">MTB_STL_ERROR_TIMEOUT</span>  </td><td class="markdownTableBodyNone">The RRAM lock was not available after <span class="tt">STL_RRAM_ECC_LOCK_TIMEOUT_US</span> attempts, or the RRAM did not become idle. The position is kept and the next call reads the same block again. This is not an ECC failure. A series of consecutive timeouts can mean a hardware failure of the RRAM  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_BAD_PARAM</span>  </td><td class="markdownTableBodyNone">The state is a null pointer, the number of blocks is 0, the range is misaligned, empty or not in a supported region, or the position in the state does not belong to the range  </td></tr>
+</table>
+<p>Corrected errors (<span class="tt">corrected1Bit</span>, <span class="tt">corrected2Bit</span>, <span class="tt">corrected3Bit</span> of <span class="tt"><a class="el" href="group__group__rram__ecc__data__structures.html#structstl__rram__ecc__state__t" title="State and findings of a scan of a range with SelfTest_RRAM_Ecc_Scan().">stl_rram_ecc_state_t</a></span>) do not change the return value; the application decides what to do with them.</p>
+<p>The RRAM lock is shared with every other user of the RRAM, for example another core that writes the RRAM. A write holds the lock for its whole duration (a write of 4 KB held it for about 15 ms on PSOC™ Edge E84). The module makes at most <span class="tt">STL_RRAM_ECC_LOCK_TIMEOUT_US</span> attempts (default 1000, about 1.5 ms on PSOC™ Edge E84) to take the lock, and then returns <span class="tt">MTB_STL_ERROR_TIMEOUT</span> and keeps its position. A larger value does not cover more blocks, because the module reads a block whenever the lock is free; it only blocks the caller for longer. Read a small number of blocks per call so that the writers of other cores are not held back. A block that returns <span class="tt">MTB_STL_ERROR_TIMEOUT</span> is not checked, so the application should limit the number of consecutive <span class="tt">MTB_STL_ERROR_TIMEOUT</span> results and treat a longer series as a failure of the test coverage.</p>
+<p>The module reaches the RRAM controller through <span class="tt">STL_RRAM_ECC_RRAMC</span>. By default it is the non-secure alias of <span class="tt">RRAMC0</span>, which is the one to use from the secure and from the non-secure world when the RRAMC regions of the PPC are non-secure (the default BSP configuration). If the RRAMC regions are configured as secure, define <span class="tt">STL_RRAM_ECC_RRAMC</span> as <span class="tt">RRAMC0</span> of the secure device header.</p>
+<p>The monitoring range must not contain the OTP blocks of the RRAM ECC injection test described below: the 4-bit block is uncorrectable by design.</p>
+<p>The following is an example of the RRAM ECC monitoring:</p>
+<div class="fragment"><div class="line">uint8_t status = <a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a>;</div>
+<div class="line"><a class="code hl_struct" href="group__group__rram__ecc__data__structures.html#structstl__rram__ecc__state__t">stl_rram_ecc_state_t</a> state = { 0 };</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* Select the 16-byte aligned range to monitor: a part of the MAIN region or of the General OTP.</span></div>
+<div class="line"><span class="comment"> * The state of the scan is zero before the first call and belongs to the application. */</span></div>
+<div class="line"><span class="keyword">const</span> uint32_t startAddress = RRAM_SECTION_START;</div>
+<div class="line"><span class="keyword">const</span> uint32_t endAddress = RRAM_SECTION_START + RRAM_SECTION_SIZE;</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* Read a few blocks per call, so that the other users of the RRAM are not held back. */</span></div>
+<div class="line"><span class="keywordflow">do</span></div>
+<div class="line">{</div>
+<div class="line">    status = <a class="code hl_function" href="group__group__rram__ecc__functions.html#ga6c07736a7880da1373c6ef3c554569d4">SelfTest_RRAM_Ecc_Scan</a>(startAddress, endAddress, &amp;state, 16U);</div>
+<div class="line">} <span class="keywordflow">while</span> (<a class="code hl_define" href="group__group__stl__status.html#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a> == status);</div>
+<div class="line"> </div>
+<div class="line"><span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* No uncorrectable block. state.corrected1Bit, corrected2Bit and corrected3Bit count the</span></div>
+<div class="line"><span class="comment">     * blocks in which the ECC corrected 1, 2 or 3 bits; apply the policy of the application. */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gaf72a0ee4b35fb7b2423fc3071517ede5">MTB_STL_ERROR_TIMEOUT</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* The RRAM lock was busy for STL_RRAM_ECC_LOCK_TIMEOUT_US. This is not an ECC failure; call</span></div>
+<div class="line"><span class="comment">     * SelfTest_RRAM_Ecc_Scan() again later with the same state, it continues with the same block. */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#ga63a823f81897c011cdae5d765a12f379">ERROR_BAD_PARAM</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* Invalid range or state */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span></div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* Uncorrectable error or ECC address mismatch: state.firstFaultyAddress is the first block. */</span></div>
+<div class="line">}</div>
+<div class="ttc" id="agroup__group__rram__ecc__data__structures_html_structstl__rram__ecc__state__t"><div class="ttname"><a href="group__group__rram__ecc__data__structures.html#structstl__rram__ecc__state__t">stl_rram_ecc_state_t</a></div><div class="ttdoc">State and findings of a scan of a range with SelfTest_RRAM_Ecc_Scan().</div><div class="ttdef"><b>Definition</b> SelfTest_RRAM_Ecc.h:123</div></div>
+<div class="ttc" id="agroup__group__rram__ecc__functions_html_ga6c07736a7880da1373c6ef3c554569d4"><div class="ttname"><a href="group__group__rram__ecc__functions.html#ga6c07736a7880da1373c6ef3c554569d4">SelfTest_RRAM_Ecc_Scan</a></div><div class="ttdeci">uint8_t SelfTest_RRAM_Ecc_Scan(uint32_t startAddress, uint32_t endAddress, stl_rram_ecc_state_t *state, uint32_t rramBlocksToTest)</div><div class="ttdoc">Reads the next blocks of the range and records their ECC status in the state.</div></div>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md52"></a>
+RRAM ECC injection test (PSOC™ Edge)</h2>
+<p>Available on PSOC™ Edge E84 (RRAM controller IP version 1). <span class="tt"><a class="el" href="group__group__rram__ecc__injection.html#ga7b3d4f7ff835339b815b252369d01755" title="Checks that the RRAM ECC detects 1, 2, 3 and 4 bit errors, using four blocks of the General OTP that ...">SelfTest_ECC_RRAM()</a></span> checks that the RRAM ECC corrects 1, 2 and 3 bit errors and detects a 4 bit error. The RRAM cannot be written with a wrong ECC code directly, so the test uses blocks of the General OTP that hold known errors: a pattern with N set bits is written to an OTP block, and the block is then overwritten with zeros. OTP bits can only be set, so the cells keep the pattern while the ECC code belongs to zero data, and a read of the block corrects the data to zero and reports N wrong bits.</p>
+<p><b>The preparation of the blocks is irreversible and uses 80 bytes of the General OTP for the life of the device.</b> The application selects the region and must make sure that no other function uses its blocks. The test never writes if <span class="tt">allowPrepare</span> is <span class="tt">false</span>; call it once with <span class="tt">true</span>, for example in production, and with <span class="tt">false</span> afterwards.</p>
+<p>The region is five consecutive 16-byte blocks of the General OTP, starting at the address passed to the function:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Block  </th><th class="markdownTableHeadNone">Content  </th><th class="markdownTableHeadNone">Expected read result  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">0  </td><td class="markdownTableBodyNone">Marker (a fixed signature) that is written last, after the four blocks passed their check  </td><td class="markdownTableBodyNone">Normal data; a bit that the ECC corrected does not matter as long as the block reads as the marker  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">1  </td><td class="markdownTableBodyNone">1 wrong bit  </td><td class="markdownTableBodyNone">1-bit error flag, the read returns zero data  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">2  </td><td class="markdownTableBodyNone">2 wrong bits  </td><td class="markdownTableBodyNone">2-bit error flag, the read returns zero data  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">3  </td><td class="markdownTableBodyNone">3 wrong bits  </td><td class="markdownTableBodyNone">3-bit error flag, the read returns zero data  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">4  </td><td class="markdownTableBodyNone">4 wrong bits  </td><td class="markdownTableBodyNone">4-bit (uncorrectable) error flag, the read of the data returns <span class="tt">CY_RRAM_ECC_FAIL</span>  </td></tr>
+</table>
+<p>The first call on a region that was never prepared and has <span class="tt">allowPrepare</span> set to <span class="tt">true</span> reads the region, writes the error patterns, reads and checks the blocks again and writes the marker. Every later call only reads and checks the region. Once the marker exists, a block that does not show its error is always reported as <span class="tt">ERROR_STATUS</span>, and nothing is written, so a failure of the ECC cannot be mistaken for a region that was never prepared. A region that was prepared before the marker existed passes without it, and gets the marker on a call with <span class="tt">allowPrepare</span> set to <span class="tt">true</span>.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Return value of <span class="tt"><a class="el" href="group__group__rram__ecc__injection.html#ga7b3d4f7ff835339b815b252369d01755" title="Checks that the RRAM ECC detects 1, 2, 3 and 4 bit errors, using four blocks of the General OTP that ...">SelfTest_ECC_RRAM()</a></span>  </th><th class="markdownTableHeadNone">Meaning  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">OK_STATUS</span>  </td><td class="markdownTableBodyNone">All four blocks gave the expected result, including the case that they were prepared in this call  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_STATUS</span>  </td><td class="markdownTableBodyNone">The ECC flags or the read result of a block do not match the prepared error, a block of a region with a marker is not prepared, or the marker block has an uncorrectable error or an address mismatch. This is the only return value that reports an ECC failure  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_INCORRECT_USAGE_STATUS</span>  </td><td class="markdownTableBodyNone">The region is not prepared and <span class="tt">allowPrepare</span> is <span class="tt">false</span>. Nothing was written  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_BAD_PARAM</span>  </td><td class="markdownTableBodyNone">The address is not 16-byte aligned, or the five blocks are not inside the General OTP  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">MTB_STL_ERROR_TIMEOUT</span>  </td><td class="markdownTableBodyNone">The RRAM lock or the RRAM was not available in time (see <span class="tt">STL_RRAM_ECC_LOCK_TIMEOUT_US</span>). Call again later; a series of consecutive timeouts can mean a hardware failure of the RRAM  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">ERROR_RRAM_OTP_NOT_USABLE</span>  </td><td class="markdownTableBodyNone">A block holds other data without ECC flags, the marker block holds other data or zero data with a corrected error (a block with an injected error of another region), or the preparation or marker write failed. Nothing is written into a region with other data. Select another region  </td></tr>
+</table>
+<p>Only <span class="tt">ERROR_STATUS</span> means that the ECC does not behave as expected; the other results must not be reported as an ECC failure.</p>
+<p>The test injects errors only into the General OTP. It does not provoke an ECC address mismatch and does not inject errors into the MAIN region. Every read of a faulty block increments the counters of the <span class="tt">NVM_ECCLOG</span> register, which only a reset clears; if the application configures low <span class="tt">NVM_ECCLOGIR</span> thresholds, the test can raise an ECC fault. Exclude the region from the RRAM integrity test and from the RRAM ECC monitoring.</p>
+<p>The following is an example of the RRAM ECC injection test; it never writes to the OTP:</p>
+<div class="fragment"><div class="line"><span class="comment">/* Five consecutive blocks of the General OTP that the application reserves only for this test:</span></div>
+<div class="line"><span class="comment"> * the marker block and the blocks with 1, 2, 3 and 4 wrong bits. The first block is chosen by</span></div>
+<div class="line"><span class="comment"> * the application; the General OTP of PSOC Edge E84 has 352 blocks of 16 bytes. */</span></div>
+<div class="line"><span class="keyword">const</span> uint32_t firstBlock = 347UL;</div>
+<div class="line">uint32_t otpRegion = CY_RRAM_GENERAL_OTP_MMIO_NS_START_ADDRESS + (firstBlock * CY_RRAM_BLOCK_SIZE_BYTES);</div>
+<div class="line"> </div>
+<div class="line"><span class="comment">/* allowPrepare = false: the call never writes. Call it once with true (for example in production)</span></div>
+<div class="line"><span class="comment"> * to prepare the region; that permanently uses 80 bytes of the OTP. */</span></div>
+<div class="line">uint8_t status = <a class="code hl_function" href="group__group__rram__ecc__injection.html#ga7b3d4f7ff835339b815b252369d01755">SelfTest_ECC_RRAM</a>(otpRegion, <span class="keyword">false</span>);</div>
+<div class="line"> </div>
+<div class="line"><span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#ga1a8b70f2787072be26b2aa39523f09d6">OK_STATUS</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* The ECC corrected 1, 2 and 3 bit errors and detected the 4 bit error */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_define" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> == status)</div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* The ECC does not behave as expected: handle the ECC failure */</span></div>
+<div class="line">}</div>
+<div class="line"><span class="keywordflow">else</span></div>
+<div class="line">{</div>
+<div class="line">    <span class="comment">/* ERROR_INCORRECT_USAGE_STATUS: the region is not prepared yet</span></div>
+<div class="line"><span class="comment">     * ERROR_RRAM_OTP_NOT_USABLE: the region holds other data or cannot be written</span></div>
+<div class="line"><span class="comment">     * MTB_STL_ERROR_TIMEOUT: the RRAM lock was busy, try again later</span></div>
+<div class="line"><span class="comment">     * None of them is an ECC failure. */</span></div>
+<div class="line">}</div>
+<div class="ttc" id="agroup__group__rram__ecc__injection_html_ga7b3d4f7ff835339b815b252369d01755"><div class="ttname"><a href="group__group__rram__ecc__injection.html#ga7b3d4f7ff835339b815b252369d01755">SelfTest_ECC_RRAM</a></div><div class="ttdeci">uint8_t SelfTest_ECC_RRAM(uint32_t addr, bool allowPrepare)</div><div class="ttdoc">Checks that the RRAM ECC detects 1, 2, 3 and 4 bit errors, using four blocks of the General OTP that ...</div></div>
+</div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md53"></a>
 ARM core MPU test</h1>
 <p>The ARM Cortex-M core MPU self-test verifies that the MPU blocks a write to a protected memory location. It is available on devices with an ARM core MPU, such as XMC7000.</p>
 <p>The test temporarily configures a spare MPU region as read-only over an application-provided 32-byte scratch block, and then attempts a privileged write to its first word. The test passes if the write raises a MemManage fault with <span class="tt">CFSR.DACCVIOL</span> at the scratch address and the scratch word is unchanged. The STL recovers the fault in place, so the device does not reset or halt.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md43"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md54"></a>
 MPU test entry and scratch word</h2>
 <p>Define a dedicated 32-byte block (<span class="tt">MPU_TEST_BLOCK_BYTES</span>), aligned to 32 bytes, and describe its first word with <span class="tt"><a class="el" href="group__group__mpu__data__structures.html#structstl__mpu__entry__t" title="Entry parameters for SelfTest_MPU(), supplied by the application.">stl_mpu_entry_t</a></span>. The whole block is read-only during the test, so it must not hold any other data or the stack. <span class="tt">writeValue</span> must differ from <span class="tt">expectedValue</span>.</p>
 <p>The <span class="tt">regionNumber</span> must be an unused MPU region from 1 to <span class="tt">MPU-&gt;TYPE.DREGION - 1</span> (15 on XMC7000 CM7). Region 0 is excluded because BSPs for cache-enabled cores usually reserve it for a non-cacheable memory window. When enabled regions overlap, the highest-numbered one applies: a higher-numbered region that allows writes to the scratch block overrides the test region, and <span class="tt"><a class="el" href="group__group__mpu__functions.html#ga298592e40b50c9558ee319fda00721db" title="Runs the functional self-test for the ARM Cortex-M core MPU: temporarily configures a spare MPU regio...">SelfTest_MPU()</a></span> returns <span class="tt">ERROR_STATUS</span>. Use the highest free region number, or make sure no higher-numbered region overlaps the scratch block.</p>
@@ -548,7 +877,7 @@ MPU test entry and scratch word</h2>
 <div class="ttc" id="agroup__group__mpu__data__structures_html_a9b0130dc1fa7ec9280a49b5590366c0a"><div class="ttname"><a href="group__group__mpu__data__structures.html#a9b0130dc1fa7ec9280a49b5590366c0a">stl_mpu_entry_t::testAddress</a></div><div class="ttdeci">volatile uint32_t * testAddress</div><div class="ttdoc">First word of a dedicated MPU_TEST_BLOCK_BYTES block, aligned to MPU_TEST_BLOCK_BYTES,...</div><div class="ttdef"><b>Definition</b> SelfTest_MPU.h:101</div></div>
 <div class="ttc" id="agroup__group__mpu__data__structures_html_structstl__mpu__entry__t"><div class="ttname"><a href="group__group__mpu__data__structures.html#structstl__mpu__entry__t">stl_mpu_entry_t</a></div><div class="ttdoc">Entry parameters for SelfTest_MPU(), supplied by the application.</div><div class="ttdef"><b>Definition</b> SelfTest_MPU.h:93</div></div>
 <div class="ttc" id="agroup__group__mpu__macros_html_ga1353f1cfc84573db4125016332b07a7e"><div class="ttname"><a href="group__group__mpu__macros.html#ga1353f1cfc84573db4125016332b07a7e">MPU_TEST_BLOCK_BYTES</a></div><div class="ttdeci">#define MPU_TEST_BLOCK_BYTES</div><div class="ttdoc">Size in bytes of the read-only region placed over stl_mpu_entry_t::testAddress (ARMv7-M minimum regio...</div><div class="ttdef"><b>Definition</b> SelfTest_MPU.h:279</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md44"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md55"></a>
 Run the MPU test</h2>
 <p><span class="tt"><a class="el" href="group__group__mpu__functions.html#ga298592e40b50c9558ee319fda00721db" title="Runs the functional self-test for the ARM Cortex-M core MPU: temporarily configures a spare MPU regio...">SelfTest_MPU()</a></span> is a startup test. Call it once during initialization, before an RTOS scheduler starts (if one is used) and before the application arms its final MPU configuration. Before each call:</p>
 <ul>
@@ -574,7 +903,7 @@ Run the MPU test</h2>
 <div class="line">    <span class="comment">/* Handle MPU self-test failure (ERROR_STATUS, ERROR_INCORRECT_USAGE_STATUS or ERROR_BAD_PARAM) */</span></div>
 <div class="line">}</div>
 <div class="ttc" id="agroup__group__mpu__functions_html_ga298592e40b50c9558ee319fda00721db"><div class="ttname"><a href="group__group__mpu__functions.html#ga298592e40b50c9558ee319fda00721db">SelfTest_MPU</a></div><div class="ttdeci">uint8_t SelfTest_MPU(const stl_mpu_entry_t *entry)</div><div class="ttdoc">Runs the functional self-test for the ARM Cortex-M core MPU: temporarily configures a spare MPU regio...</div></div>
-</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md45"></a>
+</div><!-- fragment --><h2 class="doxsection"><a class="anchor" id="autotoc_md56"></a>
 MemManage handler requirement</h2>
 <p>The application owns <span class="tt">MemManage_Handler</span>. The STL does not install it. Provide a small trampoline that selects the active stack (MSP or PSP) and forwards the exception frame to a C dispatcher. The dispatcher calls <span class="tt"><a class="el" href="group__group__mpu__functions.html#gaf87da995506512f30389ddc3e350b4a9" title="MemManage dispatch entry for the application&#39;s MemManage_Handler trampoline.">SelfTest_MPU_HandleMemManage()</a></span>, which returns <span class="tt">true</span> only for the deliberate fault raised by <span class="tt"><a class="el" href="group__group__mpu__functions.html#ga298592e40b50c9558ee319fda00721db" title="Runs the functional self-test for the ARM Cortex-M core MPU: temporarily configures a spare MPU regio...">SelfTest_MPU()</a></span>. For any other MemManage fault, it returns <span class="tt">false</span> and leaves <span class="tt">CFSR</span> and <span class="tt">MMFAR</span> untouched, so the application can apply its own fault policy.</p>
 <div class="fragment"><div class="line"><span class="comment">/* Application-owned MemManage dispatch: forward the exception frame to the</span></div>
@@ -635,7 +964,7 @@ MemManage handler requirement</h2>
 <li><span class="tt">used</span> (GCC/ARM) or <span class="tt">__root</span> (IAR) on the trampoline, so the linker keeps it even when the vector table references it only as data.</li>
 <li><span class="tt">#pragma required=Application_MemManage_Dispatch</span> (IAR only), so the dispatcher is not removed when only the naked trampoline references it.</li>
 </ul>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md46"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md57"></a>
 SMPU test</h1>
 <p>The SMPU (shared memory protection unit) self-test is available on XMC7000 devices only. It verifies that the CPUSS SMPU detects and denies an access that violates its configuration.</p>
 <p>The test borrows one low, disabled SMPU slave struct and programs it over an application-provided 256-byte scratch block so that only a protection context (PC) different from the one the calling bus master currently runs at is allowed. Then it performs a deliberate write to the first word of the block and checks that:</p>
@@ -646,7 +975,7 @@ SMPU test</h1>
 </ul>
 <p>The denied write raises a recoverable BusFault. <span class="tt"><a class="el" href="group__group__smpu__functions.html#ga2f4cd0626ffba2de06d4ba6390e91fa4" title="BusFault dispatch entry for the application&#39;s BusFault_Handler trampoline.">SelfTest_SMPU_HandleBusFault()</a></span> consumes this fault and resumes execution after the write.</p>
 <p>Call <span class="tt"><a class="el" href="group__group__smpu__functions.html#ga16b82f454d6404f11e9284093c558c7f" title="Runs the functional self-test for the CPUSS SMPU: temporarily configures a spare SMPU slave struct ov...">SelfTest_SMPU()</a></span> once during system initialization (before an RTOS scheduler starts, if one is used), before the final protection policy is locked. The call is blocking, not reentrant, and must not be called from an ISR. BusFault must not be masked when it is called: not inside a <span class="tt">PRIMASK</span> or <span class="tt">FAULTMASK</span> critical section such as <span class="tt">__disable_irq()</span>, and not with <span class="tt">BASEPRI</span> at or above the BusFault priority. Otherwise, the deliberate fault escalates to HardFault.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md47"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md58"></a>
 Application requirements</h2>
 <ul>
 <li><b>Scratch block</b>: a dedicated 256-byte block (<span class="tt">SMPU_TEST_BLOCK_BYTES</span>) in non-cacheable memory, aligned to 256 bytes, holding no other data or stack. Pass its first word as <span class="tt">testAddress</span> and prime it with <span class="tt">expectedValue</span> before every call. On a cache-enabled CM7 a denied store to cacheable memory hits the D-cache and never reaches the bus, so the SMPU does not see it.</li>
@@ -711,7 +1040,7 @@ Application requirements</h2>
 <div class="ttc" id="agroup__group__smpu__functions_html_ga2f4cd0626ffba2de06d4ba6390e91fa4"><div class="ttname"><a href="group__group__smpu__functions.html#ga2f4cd0626ffba2de06d4ba6390e91fa4">SelfTest_SMPU_HandleBusFault</a></div><div class="ttdeci">bool SelfTest_SMPU_HandleBusFault(uint32_t *stack)</div><div class="ttdoc">BusFault dispatch entry for the application&#39;s BusFault_Handler trampoline.</div></div>
 </div><!-- fragment --><p>The snippet applies the same LTO safeguards as the MemManage handler of the MPU test: <span class="tt">noinline</span> or <span class="tt">#pragma inline=never</span> on both functions, <span class="tt">used</span> or <span class="tt">__root</span> on the trampoline, and <span class="tt">#pragma required=Application_BusFault_Dispatch</span> for IAR.</p>
 <p><span class="tt"><a class="el" href="group__group__smpu__functions.html#ga2f4cd0626ffba2de06d4ba6390e91fa4" title="BusFault dispatch entry for the application&#39;s BusFault_Handler trampoline.">SelfTest_SMPU_HandleBusFault()</a></span> returns <span class="tt">true</span> only for the deliberate write driven by <span class="tt"><a class="el" href="group__group__smpu__functions.html#ga16b82f454d6404f11e9284093c558c7f" title="Runs the functional self-test for the CPUSS SMPU: temporarily configures a spare SMPU slave struct ov...">SelfTest_SMPU()</a></span>. For every other BusFault it returns <span class="tt">false</span> and leaves <span class="tt">CFSR</span> and <span class="tt">BFAR</span> untouched.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md48"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md59"></a>
 Application-side test sequence</h2>
 <p>Place the scratch block in non-cacheable SRAM, aligned to 256 bytes:</p>
 <div class="fragment"><div class="line"><span class="preprocessor">#define SMPU_SCRATCH_INIT       (0x5A5A5A5Au)</span></div>
@@ -749,7 +1078,7 @@ Application-side test sequence</h2>
 <div class="ttc" id="agroup__group__smpu__data__structures_html_structstl__smpu__entry__t"><div class="ttname"><a href="group__group__smpu__data__structures.html#structstl__smpu__entry__t">stl_smpu_entry_t</a></div><div class="ttdoc">Entry parameters for SelfTest_SMPU(), supplied by the application.</div><div class="ttdef"><b>Definition</b> SelfTest_SMPU.h:193</div></div>
 <div class="ttc" id="agroup__group__smpu__functions_html_ga16b82f454d6404f11e9284093c558c7f"><div class="ttname"><a href="group__group__smpu__functions.html#ga16b82f454d6404f11e9284093c558c7f">SelfTest_SMPU</a></div><div class="ttdeci">uint8_t SelfTest_SMPU(const stl_smpu_entry_t *entry)</div><div class="ttdoc">Runs the functional self-test for the CPUSS SMPU: temporarily configures a spare SMPU slave struct ov...</div></div>
 </div><!-- fragment --><p>See <span class="tt"><a class="el" href="group__group__smpu__functions.html#ga16b82f454d6404f11e9284093c558c7f" title="Runs the functional self-test for the CPUSS SMPU: temporarily configures a spare SMPU slave struct ov...">SelfTest_SMPU()</a></span> in the API reference for the return codes.</p>
-<h1 class="doxsection"><a class="anchor" id="autotoc_md49"></a>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md60"></a>
 PPU test</h1>
 <p>The PPU (peripheral protection unit) self-test is available on XMC7000 devices only. It verifies that the <span class="tt">PERI_MS</span> PPU denies an access that violates the protection policy already in place.</p>
 <p>On XMC7000 the PPU is configured from the CM0+ core (PC0) during startup, before the CM7 cores are enabled. A CM7 application core cannot program a PPU at run time, so the test does not configure any PPU. Instead, you supply the address of a peripheral register that the final protection policy denies to the protection context (PC) of the calling core. The test attempts a write to it and checks that:</p>
@@ -759,7 +1088,7 @@ PPU test</h1>
 </ul>
 <p>Call <span class="tt"><a class="el" href="group__group__ppu__functions.html#ga7fd779438ee3f43cb4031a69f4558442" title="Runs the functional self-test for the Peripheral Protection Unit.">SelfTest_PPU()</a></span> during system initialization, after the final application PPU policy is applied and before any protection lock. The call is blocking, not reentrant, and must not be called from an ISR.</p>
 <p>One call verifies one access attempt on one register. Call it once per safety-related area, that is, once per PPU structure that enforces the safety-related policy against the calling core: once per fixed PPU structure (<span class="tt">PERI_MS_PPU_FX_*</span>; for example <span class="tt">PERI_MS_PPU_FX_GPIO_PRT2_PRT</span> and <span class="tt">PERI_MS_PPU_FX_GPIO_PRT2_CFG</span> are two areas) and once per programmable PPU region. For each area, pick one representative register inside the address range of that PPU structure. The same fault structure can be used for all calls.</p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md50"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md61"></a>
 Application requirements</h2>
 <ul>
 <li><b>Protection policy</b>: the CM0+ core applies the final PPU policy and assigns the CM7 core its operational PC before the test runs. The calling core must run at a non-zero PC that is denied write access to the test register. PC0 always has access to PPU-protected peripherals, so a denial cannot be observed at PC0. PPU structures hold separate user and privileged permissions, so the policy must deny the write at the privilege level the test runs at.</li>
@@ -770,7 +1099,7 @@ Application requirements</h2>
 <li><b>Latched faults</b>: read and clear any fault already captured in the fault structure, or pending for the expected source, before the call (for example a violation from an earlier failed call). Otherwise <span class="tt"><a class="el" href="group__group__ppu__functions.html#ga7fd779438ee3f43cb4031a69f4558442" title="Runs the functional self-test for the Peripheral Protection Unit.">SelfTest_PPU()</a></span> returns <span class="tt">ERROR_STATUS</span> without attempting the write and leaves that fault for the application.</li>
 <li><b>Integrity check</b>: when <span class="tt">checkIntegrity</span> is <span class="tt">true</span>, <span class="tt">expectedValue</span> must be the content the register holds before and after the write, and <span class="tt">writeValue</span> must differ from it in the implemented writable bits. Equal values are rejected with <span class="tt">ERROR_BAD_PARAM</span>.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md51"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md62"></a>
 Application-side test sequence</h2>
 <p>The CM0+ core applies the PPU policy and assigns the CM7 core its operational PC. The following example protects two TCPWM counters that the application does not use: one is fully denied to PC5 and the other is read-only to PC5, while PC6 is allowed full access to both. A counter <span class="tt">PERIOD</span> register is a plain read/write register, so a write that leaks through a defective PPU has no effect outside the device:</p>
 <div class="fragment"><div class="line"><span class="preprocessor">#define PPU_TEST_CM7_0_PC          (CY_PROT_PC5)</span></div>

@@ -38,7 +38,7 @@
 #include "SelfTest_ATOP_DAC.h"
 #include "SelfTest_ErrorInjection.h"
 
-#if defined(CY_IP_MXS40PPSS)
+#if defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 #include "cy_ppca_adc.h"
 #include "cy_ppca_aref.h"
@@ -68,6 +68,9 @@
  * before the busy status is polled. Same value as in the ADC Core and AFE tests. */
 #define ADC_CONV_SETTLE_US              1000U
 
+/* AREF bandgap settling time (microseconds) after AREF is enabled */
+#define AREF_SETTLE_US                  10000U
+
 /* ADC trigger mask for AUX slot (channel 7) */
 #define ADC_AUX_SLOT_TRIGGER_MASK       0x80U
 
@@ -80,7 +83,7 @@ static const cy_stc_ppca_aref_config_t stlAtopDac_arefConfig =
 {
     .aref_mode            = false,
     .enable_current_to_ts = false,
-    .analog_ctrl          = CY_AREF_FORCE_POR_0,
+    .analog_ctrl          = CY_AREF_FORCE_POR_1,
     .vref_source_sel      = CY_LOCALLY_GENERATED_VREF,
 };
 
@@ -247,13 +250,19 @@ static void ATOP_DAC_RestoreState(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
     Cy_PPCA_ADC_Disable(PPCA_ATOPSS_ADC_GRP0_SLICE0_ADC);
     Cy_PPCA_DAC_Disable(dacBase);
     Cy_PPCA_DCSG_Disable(dcsgBase);
-    Cy_PPCA_AREF_Disable(PPCA_ATOPSS_ADC_GRP0_AREF);
+
+    /* Keep AREF running if it was enabled before the test */
+    if (0U == (state->arefCtl & PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_ENABLED_Msk))
+    {
+        Cy_PPCA_AREF_Disable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    }
 
     /* Restore state in init order (respecting HW dependencies) */
 
-    /* Restore AREF state (analog reference - needed by all) */
-    PPCA_ATOPSS_ADC_GRP0_AREF->AREF_ANA_CTL = state->arefAnaCtl;
+    /* Restore AREF state (analog reference - needed by all). ANA_CTL writes take effect only while AREF is
+     * enabled, so AREF_CTL is written first. */
     PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL = state->arefCtl;
+    PPCA_ATOPSS_ADC_GRP0_AREF->AREF_ANA_CTL = state->arefAnaCtl;
 
     /* Restore DCSG state (clock source - needed by DAC) */
     dcsgBase->DCSG_CNFG = state->dcsgCnfg;
@@ -290,8 +299,18 @@ static void ATOP_DAC_Init(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
                           const cy_stc_ppca_adc_config_t* adcCfg)
 {
     /* 1. Initialize and enable AREF */
-    Cy_PPCA_AREF_Init(PPCA_ATOPSS_ADC_GRP0_AREF, &stlAtopDac_arefConfig);
-    Cy_PPCA_AREF_Enable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    if (0U == (PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL & PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_ENABLED_Msk))
+    {
+        Cy_PPCA_AREF_Init(PPCA_ATOPSS_ADC_GRP0_AREF, &stlAtopDac_arefConfig);
+        Cy_PPCA_AREF_Enable(PPCA_ATOPSS_ADC_GRP0_AREF);
+    }
+    else
+    {
+        /* AREF Init would restart a running AREF; only select the test VREF source */
+        PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL =
+            (PPCA_ATOPSS_ADC_GRP0_AREF->AREF_CTL & ~PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_VREF_SEL_Msk) |
+            _VAL2FLD(PPCA_ATOPSS_ADC_GRP_AREF_AREF_CTL_VREF_SEL, stlAtopDac_arefConfig.vref_source_sel);
+    }
 
     /* 2. Initialize and enable DCSG (provides clock for DAC) */
     Cy_PPCA_DCSG_Init(dcsgBase, dcsgCfg);
@@ -304,6 +323,10 @@ static void ATOP_DAC_Init(PPCA_ATOPSS_DCSG_GRP_DAC_R2R_Type* dacBase,
     /* 4. Initialize and enable ADC with AUX channel */
     Cy_PPCA_ADC_Init(PPCA_ATOPSS_ADC_GRP0_SLICE0_ADC, adcCfg);
     Cy_PPCA_ADC_Enable(PPCA_ATOPSS_ADC_GRP0_SLICE0_ADC);
+
+    /* 5. Force the AREF POR released and let the bandgap settle */
+    Cy_PPCA_AREF_SetAnalogCtrl(PPCA_ATOPSS_ADC_GRP0_AREF, CY_AREF_FORCE_POR_1);
+    Cy_SysLib_DelayUs(AREF_SETTLE_US);
 }
 
 
@@ -417,51 +440,63 @@ uint8_t SelfTests_ATOP_DAC(uint32_t adcChannel, uint32_t dacSlice,
         cy_stc_aux_slot_config_t localAdcAuxConfig = stlAtopDac_adcAuxConfig;
         cy_stc_ppca_adc_config_t localAdcConfig = stlAtopDac_adcConfig;
 
-        /* Get peripheral base addresses based on DAC slice */
+        /* Get peripheral base addresses based on DAC slice.
+         * Some device variants do not provide every DCSG group or slice; the slice is then unavailable. */
         if (dacSlice == ATOP_DAC_SLICE_0)
         {
             dacBase = PPCA_ATOPSS_DCSG_GRP0_DAC_R2R;
+            #if defined(PPCA_ATOPSS_DCSG_GRP0_DCSG_SLICE0)
             dcsgBase = PPCA_ATOPSS_DCSG_GRP0_DCSG_SLICE0;
+            #else
+            dcsgBase = NULL;
+            #endif
             auxChSel = CY_DAC_R2R0_OUTPUT;
             localDcsgConfig.groupNumber = 0;
         }
         else /* ATOP_DAC_SLICE_1 */
         {
             dacBase = PPCA_ATOPSS_DCSG_GRP1_DAC_R2R;
+            #if defined(PPCA_ATOPSS_DCSG_GRP1_DCSG_SLICE0)
             dcsgBase = PPCA_ATOPSS_DCSG_GRP1_DCSG_SLICE0;
+            #else
+            dcsgBase = NULL;
+            #endif
             auxChSel = CY_DAC_R2R1_OUTPUT;
             localDcsgConfig.groupNumber = 1;
         }
 
-        /* Update AUX channel selection in local ADC config */
-        localAdcAuxConfig.aux_ch = (uint8_t)auxChSel;
-        localAdcConfig.aux_slot_config = &localAdcAuxConfig;
-
-        /* Save current HW state before modifying peripherals */
-        ATOP_DAC_SaveState(dacBase, dcsgBase, &savedState);
-
-        /* Initialize HW blocks */
-        ATOP_DAC_Init(dacBase, dcsgBase, &localDcsgConfig, &localAdcConfig);
-
-        /* Execute tests for all values */
-        ret = OK_STATUS;
-        for (i = 0U; i < numVals; i++)
+        if (dcsgBase != NULL)
         {
-            ret = ATOP_DAC_TestValue(dacBase, auxChSel, dacVals[i], accuracy);
-            if (ret != OK_STATUS)
-            {
-                break;
-            }
-        }
+            /* Update AUX channel selection in local ADC config */
+            localAdcAuxConfig.aux_ch = (uint8_t)auxChSel;
+            localAdcConfig.aux_slot_config = &localAdcAuxConfig;
 
-        /* Restore original HW state */
-        ATOP_DAC_RestoreState(dacBase, dcsgBase, &savedState);
+            /* Save current HW state before modifying peripherals */
+            ATOP_DAC_SaveState(dacBase, dcsgBase, &savedState);
+
+            /* Initialize HW blocks */
+            ATOP_DAC_Init(dacBase, dcsgBase, &localDcsgConfig, &localAdcConfig);
+
+            /* Execute tests for all values */
+            ret = OK_STATUS;
+            for (i = 0U; i < numVals; i++)
+            {
+                ret = ATOP_DAC_TestValue(dacBase, auxChSel, dacVals[i], accuracy);
+                if (ret != OK_STATUS)
+                {
+                    break;
+                }
+            }
+
+            /* Restore original HW state */
+            ATOP_DAC_RestoreState(dacBase, dcsgBase, &savedState);
+        }
     }
 
     return ret;
 }
 
 
-#endif /* CY_IP_MXS40PPSS */
+#endif /* CY_IP_MXS40PPSS && !COMPONENT_PPCA_DEVICE */
 
 /* [] END OF FILE */

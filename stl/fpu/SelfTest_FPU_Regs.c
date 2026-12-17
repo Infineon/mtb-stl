@@ -61,7 +61,9 @@ uint8_t SelfTest_FPU_Registers(void)
     __disable_irq();
     #if defined (__ARMCC_VERSION)
     ret = SelfTest_FPU_Regs_ARM();
-    #elif defined(__GNUC__) && !defined(__clang__)
+    #elif defined(__clang__)
+    ret = SelfTest_FPU_Regs_LLVM();
+    #elif defined(__GNUC__)
     ret = SelfTest_FPU_Regs_GCC();
     #elif defined(__ICCARM__)
     ret = SelfTest_FPU_Regs_IAR();

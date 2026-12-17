@@ -127,7 +127,8 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="group__group__stl__status.html#gaf5d0a0130e8b0fc1fe309e6d8b308249">ERROR_STATUS</a> (1) - Test failed <br  />
  <a class="el" href="group__group__stl__status.html#gadc3a54eab88ff012fd5469e09afce4d7">PASS_STILL_TESTING_STATUS</a> (2) - Test in progress <br  />
  <a class="el" href="group__group__stl__status.html#gab6d6cd34a6d13569d04fe1a3c999a24e">PASS_COMPLETE_STATUS</a> (3) - Test completed <br  />
- </dd></dl>
+</dd></dl>
+<dl class="section note"><dt>Note</dt><dd>Not available on PSOC™ Edge devices, which have no internal Flash. Use the RRAM test instead. </dd></dl>
 
 </div>
 </div>
@@ -167,7 +168,8 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section note"><dt>Note</dt><dd>This function needs to be called prior to <a class="el" href="#gafc0e88f293d650bf48f4d4c6ac680821">SelfTest_FlashCheckSum</a> else the test will fail </dd></dl>
+<dl class="section note"><dt>Note</dt><dd>This function needs to be called prior to <a class="el" href="#gafc0e88f293d650bf48f4d4c6ac680821">SelfTest_FlashCheckSum</a> else the test will fail <br  />
+ Not available on PSOC™ Edge devices, which have no internal Flash. Use the RRAM test instead. </dd></dl>
 
 </div>
 </div>

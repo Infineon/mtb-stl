@@ -106,6 +106,9 @@
 * application linker script reserves those sections; otherwise the test can fail
 * because of integration layout, not because of a PC register fault.
 *
+* \note
+* This test runs only in blocking mode.
+*
 * \return
 *  \ref OK_STATUS (0) - Test passed <br>
 *  \ref ERROR_STATUS (1) - Test failed <br>
@@ -120,6 +123,8 @@ uint8_t SelfTest_PC(void);
 *  This function performs the checkerboard test for all CPU registers except the PC
 *  register.
 *
+* \note
+* This test runs only in blocking mode.
 *
 * \return
 *  \ref OK_STATUS (0) - Test passed <br>
@@ -139,7 +144,6 @@ uint8_t SelfTest_CPU_Registers(void);
 *  testing and enter a safe state; another call would advance to the next step.
 *  NULL pointers and invalid step values return FAIL without changing the state.
 *  The PRIMASK test briefly enables maskable interrupts.
-*  Supported by GCC_ARM, ARM and IAR.
 *  Each phase's unique success signature is checked before reporting PASS.
 *  For targets whose linker copies .cy_ramfunc to RAM, define
 *  STL_CPU_FAST_RUN_FROM_RAM in the assembler build to run this test from RAM.
@@ -172,10 +176,7 @@ uint8_t SelfTest_CPU_Registers(void);
 *  \ref ERROR_STATUS (1) - Test failed or invalid step <br>
 *
 *******************************************************************************/
-#if defined(CY_DOXYGEN) || defined(__ICCARM__) || defined(__ARMCC_VERSION) || \
-    (defined(__GNUC__) && !defined(__clang__))
 uint8_t SelfTest_CPU_Registers_Fast(uint8_t* lastTestedStep);
-#endif
 
 /*******************************************************************************
 * Function Name: SelfTest_PROGRAM_FLOW
@@ -190,6 +191,8 @@ uint8_t SelfTest_CPU_Registers_Fast(uint8_t* lastTestedStep);
 *  Provided there are the same numbers of exit and entry points, the counter pair
 *  will always be complementary after each tested block.
 *
+* \note
+* This test runs only in blocking mode.
 *
 * \return
 *  \ref OK_STATUS (0) - Test passed <br>

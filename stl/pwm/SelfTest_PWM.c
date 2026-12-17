@@ -184,6 +184,31 @@ void SelfTest_PWM_DeInit(IRQn_Type intr_src)
 }
 
 
+#if defined(SELFTEST_PSE8X_FAMILY)
+/*******************************************************************************
+* Function Name: SelfTest_PWM
+****************************************************************************//**
+*
+* This function performs the PWM test and verifies that the duty cycle set is actually achieved
+* in the output.
+*
+* \param pinbase
+* The pointer to the GPIO port instance to which the PWM pin is connected.
+*
+* \param pinNum
+* The GPIO pin number to which the PWM pin is connected.
+*
+*
+* \note
+* The parameter passed for XMC7000 and XMC5000 devices will be ignored
+*
+* \return
+*  0 - Test passed <br>
+*  1 - Test failed
+*
+*******************************************************************************/
+uint8_t SelfTest_PWM(GPIO_PRT_Type* pinbase, uint32_t pinNum, uint32_t clk_source)
+#else
 /*******************************************************************************
 * Function Name: SelfTest_PWM
 ****************************************************************************//**
@@ -207,6 +232,7 @@ void SelfTest_PWM_DeInit(IRQn_Type intr_src)
 *
 *******************************************************************************/
 uint8_t SelfTest_PWM(GPIO_PRT_Type* pinbase, uint32_t pinNum)
+#endif
 {
     #if defined (CY_IP_MXTCPWM) && (CY_IP_MXTCPWM_VERSION >= 2U)
     (void)pinbase;
@@ -259,7 +285,9 @@ uint8_t SelfTest_PWM(GPIO_PRT_Type* pinbase, uint32_t pinNum)
             break;
     }
 
-    #if (defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS))
+    #if defined(SELFTEST_PSE8X_FAMILY)
+    uint32_t PWM_PERIOD = (((Cy_SysClk_ClkHfGetFrequency(clk_source) / 1000000U) / clk_divide) * (PWM_TIME));
+    #elif (defined(CY_IP_MXS40SSRSS) || defined(CY_IP_MXS22SRSS))
     uint32_t PWM_PERIOD =
         (((Cy_SysClk_ClkHfGetFrequency(STL_PWM_SOURCE_HFCLOCK) / 1000000U) / clk_divide) * (PWM_TIME));
     #elif defined (CY_IP_MXS40SRSS)

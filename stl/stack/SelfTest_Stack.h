@@ -96,6 +96,9 @@ void SelfTests_Init_Stack_Range(uint16_t* stack_address, uint16_t stack_length,
  * This function performs the stack self test. It checks the upper and lower
  * stack areas for the 0xAA and 0x55 patterns.
  *
+ * \note
+ * This test runs only in blocking mode.
+ *
  * \param stack_address
  * The pointer to the stack.
  * \param stack_length

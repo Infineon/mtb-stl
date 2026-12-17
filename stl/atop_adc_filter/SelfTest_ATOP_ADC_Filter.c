@@ -40,7 +40,7 @@
 #include "SelfTest_ATOP_ADC_Filter.h"
 #include "SelfTest_ErrorInjection.h"
 
-#if defined(CY_IP_MXS40PPSS)
+#if defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE)
 
 /*******************************************************************************
 * Test parameters
@@ -56,6 +56,9 @@
 
 /* Conversion busy-poll timeout in milliseconds (each poll delays 1 ms). */
 #define ATOP_ADC_FILTER_CONV_TIMEOUT_MS     (100U)
+
+/* Delay after the trigger before polling busy: the busy status can lag the trigger. */
+#define ATOP_ADC_FILTER_TRIG_SETTLE_US      (10U)
 
 /* Number of identical samples injected to fully load the 3-sample Median
  * window so the output equals the injected value regardless of window depth. */
@@ -427,6 +430,7 @@ static uint8_t InjectSample(ATOPSS_ADC_TYPE* adcBase, uint16_t value)
 
     Cy_PPCA_ADC_Write_Test_data(adcBase, value);
     Cy_PPCA_ADC_Trigger(adcBase, ATOP_ADC_FILTER_SRC_CH_MASK);
+    Cy_SysLib_DelayUs(ATOP_ADC_FILTER_TRIG_SETTLE_US);
     while (Cy_PPCA_ADC_Is_ADC_Busy(adcBase) && (timeout > 0U))
     {
         Cy_SysLib_Delay(1U);
@@ -1003,6 +1007,6 @@ uint8_t SelfTest_ATOP_ADC_Filter(uint8_t adcGroup, uint8_t testMask)
 }
 
 
-#endif /* defined(CY_IP_MXS40PPSS) */
+#endif /* defined(CY_IP_MXS40PPSS) && !defined(COMPONENT_PPCA_DEVICE) */
 
 /* [] END OF FILE */

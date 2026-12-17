@@ -92,18 +92,13 @@ $(function(){initNavTree('group__group__pwm__gatekill.html','',''); });
 </div><!--header-->
 <div class="contents">
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">General Description</h2>
-<p>The Gate Kill function is used in motor controllers and multi-level power converters. </p>
-<p>When the Kill input signal is asserted, the Gate Kill shuts down the PWM output drivers in less than 50 nanoseconds.</p>
+<p>The Gate Kill function suppresses PWM outputs in motor controllers and power converters. </p>
+<p>These tests observe the counter, internal TCPWM outputs and configured digital pad inputs; they do not measure hardware Kill latency.</p>
 <h1 class="doxsection"><a class="anchor" id="group_pwm_gatekill_more_information"></a>
 More Information</h1>
-<p>The test procedure: </p><pre class="fragment"> 1) Before calling this function, the Kill signal must already be
- asserted on the TCPWM instance under test.
- 2) The TCPWM counter value is read twice with a 10 ms delay between
- reads.
- 3) If both counter values are equal, the counter has stopped,
- confirming that the Gate Kill signal was correctly applied at the
- pin-function level.
-</pre> <table class="memberdecls">
+<p><a class="el" href="group__group__pwm__gatekill__functions.html#ga9f69214fa6c80a477e74752e05c4c87e" title="Compares two counter values with a 10 ms delay to check for an unchanged counter.">SelfTest_PWM_GateKill()</a> compares two counter values separated by 10 ms. The application applies Kill before calling it. Equal values produce OK_STATUS, but do not establish the cause of an unchanged counter.</p>
+<p><a class="el" href="group__group__pwm__gatekill__functions.html#gadcd13565aff0a11fe499edea782ee2ce" title="Checks stopped-counter stability, both internal PWM outputs and the specified digital pads after appl...">SelfTest_PWM_GateKill_Outputs()</a> on devices with TCPWM v2 or later checks the expected internal output levels, connected pad levels and stopped status after application-controlled Kill. It requires the documented STOP_ON_KILL PWM profile. </p>
+<table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-groups" class="groupheader"><a id="groups" name="groups"></a>
 API Reference</h2></td></tr>
 <tr class="memitem:group_5Fpwm_5Fgatekill_5Ffunctions" id="r_group_5Fpwm_5Fgatekill_5Ffunctions"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__group__pwm__gatekill__functions.html">Functions</a></td></tr>

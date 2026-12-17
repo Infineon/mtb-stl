@@ -105,27 +105,27 @@ static void UART_MessageTxInt(uint32_t IntMask);
 
 
 /* Protocol master control status structure */
-static volatile struct
+static struct
 {
     CySCB_Type* scb_base;
-    uint8_t address;
-    uint8_t* txptr;
-    uint8_t txcnt;
-    uint16_t tcrc;
-    uint8_t tescflg;
-    uint8_t tstatus;
-    uint8_t* rxptr;
-    uint8_t rxcnt;
-    uint8_t rlen;
+    volatile uint8_t address;
+    uint8_t* volatile txptr;
+    volatile uint8_t txcnt;
+    volatile uint16_t tcrc;
+    volatile uint8_t tescflg;
+    volatile uint8_t tstatus;
+    uint8_t* volatile rxptr;
+    volatile uint8_t rxcnt;
+    volatile uint8_t rlen;
     uint8_t crcnt;
-    uint16_t rcrc;
+    volatile uint16_t rcrc;
     uint8_t rescflg;
-    uint8_t rstatus;
-    uint8_t gstatus;
+    volatile uint8_t rstatus;
+    volatile uint8_t gstatus;
 } UART_Master_Struct;
 
 /* Guard Timer details */
-static volatile struct
+static struct
 {
     TCPWM_Type* counter_base;
     uint32_t cntNum;
@@ -173,18 +173,20 @@ static void UART_MessageTxInt(uint32_t IntMask)
             if (UART_Master_Struct.tescflg != 0u)
             {
                 /* send changed address */
+                const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
+                const uint8_t uart_master_struct_address = UART_Master_Struct.address;
                 UART_Master_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                      (uint32_t)UART_Master_Struct.address + 1u);
+                                      (uint32_t)uart_master_struct_address + 1u);
 
                 UART_Master_Struct.tstatus = UM_SEND_DL;
                 UART_Master_Struct.tcrc =
-                    SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                               UART_Master_Struct.address + 1u);
+                    SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                               uart_master_struct_address + 1u);
             }
             else
             {
-                const uint32_t uart_master_struct_addr = UART_Master_Struct.address;
+                const uint8_t uart_master_struct_addr = UART_Master_Struct.address;
                 if ((uart_master_struct_addr == STX) || (uart_master_struct_addr == ESC))
                 {
                     /* Change the procedure */
@@ -195,13 +197,14 @@ static void UART_MessageTxInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
                     /* Send an address */
                     (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                          (uint32_t)UART_Master_Struct.address);
+                                          (uint32_t)uart_master_struct_addr);
                     UART_Master_Struct.tstatus = UM_SEND_DL;
                     UART_Master_Struct.tcrc =
-                        SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                                   UART_Master_Struct.address);
+                        SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                                   uart_master_struct_addr);
                 }
             }
             break;
@@ -212,18 +215,20 @@ static void UART_MessageTxInt(uint32_t IntMask)
             if (UART_Master_Struct.tescflg != 0u)
             {
                 /* Send the changed length */
+                const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
+                const uint8_t uart_master_struct_txcnt = UART_Master_Struct.txcnt;
                 UART_Master_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                      (uint32_t)UART_Master_Struct.txcnt + 1u);
+                                      (uint32_t)uart_master_struct_txcnt + 1u);
 
                 UART_Master_Struct.tstatus = UM_SEND_DATA;
                 UART_Master_Struct.tcrc =
-                    SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                               UART_Master_Struct.txcnt + 1u);
+                    SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                               uart_master_struct_txcnt + 1u);
             }
             else
             {
-                const uint32_t uart_master_struct_txcnt = UART_Master_Struct.txcnt;
+                const uint8_t uart_master_struct_txcnt = UART_Master_Struct.txcnt;
                 if ((uart_master_struct_txcnt == STX) || (uart_master_struct_txcnt == ESC))
                 {
                     /* Change the procedure */
@@ -234,14 +239,15 @@ static void UART_MessageTxInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
                     /* Send a length */
                     (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                          (uint32_t)UART_Master_Struct.txcnt);
+                                          (uint32_t)uart_master_struct_txcnt);
 
                     UART_Master_Struct.tstatus = UM_SEND_DATA;
                     UART_Master_Struct.tcrc =
-                        SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                                   UART_Master_Struct.txcnt);
+                        SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                                   uart_master_struct_txcnt);
                 }
             }
             break;
@@ -252,12 +258,14 @@ static void UART_MessageTxInt(uint32_t IntMask)
             if (UART_Master_Struct.tescflg != 0u)
             {
                 /* Send the changed data */
+                const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
+                const uint8_t uart_master_struct_txptr = *UART_Master_Struct.txptr;
                 UART_Master_Struct.tescflg = 0u;
                 (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                      (uint32_t)(*UART_Master_Struct.txptr) + 1u);
+                                      (uint32_t)uart_master_struct_txptr + 1u);
                 UART_Master_Struct.tcrc =
-                    SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                               *UART_Master_Struct.txptr + 1u);
+                    SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                               uart_master_struct_txptr + 1u);
 
                 UART_Master_Struct.txptr++;
                 UART_Master_Struct.txcnt--;
@@ -275,12 +283,13 @@ static void UART_MessageTxInt(uint32_t IntMask)
                 }
                 else
                 {
+                    const uint16_t uart_master_struct_tcrc = UART_Master_Struct.tcrc;
                     /* Send data */
                     (void)Cy_SCB_UART_Put(UART_Master_Struct.scb_base,
-                                          (uint32_t)(*UART_Master_Struct.txptr));
+                                          (uint32_t)uart_master_struct_txptr);
                     UART_Master_Struct.tcrc =
-                        SelfTests_CRC16_CCITT_Byte(UART_Master_Struct.tcrc,
-                                                   *UART_Master_Struct.txptr);
+                        SelfTests_CRC16_CCITT_Byte(uart_master_struct_tcrc,
+                                                   uart_master_struct_txptr);
 
                     UART_Master_Struct.txptr++;
                     UART_Master_Struct.txcnt--;
@@ -687,9 +696,6 @@ void UartMesMaster_DeInit(void)
         UART_Master_Struct.tescflg  = 0u;
         UART_Master_Struct.rescflg  = 0u;
         UART_Master_Struct.scb_base = NULL;
-        Counter_Struct.counter_base = NULL;
-        Counter_Struct.cntNum       = 0UL;
-        Counter_Struct.cntMsk       = 0UL;
     }
 
     if (Counter_Struct.counter_base != NULL)
@@ -701,6 +707,9 @@ void UartMesMaster_DeInit(void)
         #else
         Cy_TCPWM_TriggerStopOrKill(Counter_Struct.counter_base, Counter_Struct.cntMsk);
         #endif
+        Counter_Struct.counter_base = NULL;
+        Counter_Struct.cntNum       = 0UL;
+        Counter_Struct.cntMsk       = 0UL;
     }
 }
 

@@ -38,7 +38,7 @@
 #include "SelfTest_ECC.h"
 
 #if (SELFTEST_ECC_MODE == STL_ECC_MODE_RUNTIME)
-#if (defined(CY_IP_MXS40FLASHC) && defined(CY_IP_MXFAULT))
+#if (defined(CY_IP_MXS40FLASHC) && defined(CY_IP_MXFAULT) && !defined(COMPONENT_PPCA_DEVICE))
 
 /* Two patterns that differ in more than one bit per ECC word. Programming the
  * second one without an erase leaves the stored parity of the first. */
@@ -247,7 +247,7 @@ uint8_t SelfTest_ECC_Flash_RestoreRow(uint32_t addr)
 }
 
 
-#endif /* if (defined(CY_IP_MXS40FLASHC) && defined(CY_IP_MXFAULT)) */
+#endif /* if (defined(CY_IP_MXS40FLASHC) && defined(CY_IP_MXFAULT) && !defined(COMPONENT_PPCA_DEVICE)) */
 #endif /* if (SELFTEST_ECC_MODE == STL_ECC_MODE_RUNTIME) */
 
 /* [] END OF FILE */

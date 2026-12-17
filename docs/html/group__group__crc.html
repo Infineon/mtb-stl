@@ -92,11 +92,38 @@ $(function(){initNavTree('group__group__crc.html','',''); });
 </div><!--header-->
 <div class="contents">
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">General Description</h2>
-<p>The CRC test implements the CRC16 implementation according to CCITT standards. </p>
+<p>The CRC module provides the CRC-16, CRC-32 and Fletcher-64 checksum functions. </p>
 <h1 class="doxsection"><a class="anchor" id="group_crc_more_information"></a>
 More Information</h1>
-<p>These functions are used by the various modules for calculating the CRC. </p>
-<table class="memberdecls">
+<p>These functions are used by the various modules for calculating the CRC. The application can also call them directly, for example, to check the integrity of a memory range against a reference value calculated at development time.</p>
+<h1 class="doxsection"><a class="anchor" id="group_crc_crc32"></a>
+CRC-32 algorithm</h1>
+<p><a class="el" href="group__group__crc__functions.html#ga2a4605e67ace81c95d5f99d6d30d0aa7">SelfTests_CRC32</a>, <a class="el" href="group__group__crc__functions.html#ga8958b59bd233daecf7b005f9e9e67245">SelfTests_CRC32_ACC</a> and <a class="el" href="group__group__crc__functions.html#ga4edbf312f1f65ebc292fe9dc313f4c31">SelfTests_CRC32_Byte</a> implement a table-driven 32-bit CRC with the following parameters:</p>
+<table class="doxtable">
+<tr>
+<th>Parameter</th><th>Value</th></tr>
+<tr>
+<td>Width</td><td>32</td></tr>
+<tr>
+<td>Polynomial (as used in the MSB-first table)</td><td>0xEDB88320</td></tr>
+<tr>
+<td>Initial value</td><td>0xFFFFFFFF (<a class="el" href="group__group__crc__macros.html#ga5ff91b2ac1daaff702f87e2d302e7b42">CRC32_INIT_VALUE</a>)</td></tr>
+<tr>
+<td>Input reflected</td><td>No (MSB-first)</td></tr>
+<tr>
+<td>Output reflected</td><td>No</td></tr>
+<tr>
+<td>Final XOR</td><td>0x00000000</td></tr>
+<tr>
+<td>Check value (CRC of ASCII "123456789")</td><td>0x8B120840</td></tr>
+</table>
+<p>This algorithm is not one of the standard CRC-32 presets (for example, CRC-32/ISO-HDLC or CRC-32/MPEG-2). Calculate the reference value with the parameters above and verify the tool with the check value. For any non-empty input, the 5 least significant bits of the result are always 0. All single-bit errors in the checked range are detected.</p>
+<p>Bit-level equivalent for one byte <code>b</code> : </p><div class="fragment"><div class="line">crc ^= (uint32_t)b &lt;&lt; 24;</div>
+<div class="line"><span class="keywordflow">for</span> (uint32_t bit = 0UL; bit &lt; 8UL; bit++)</div>
+<div class="line">{</div>
+<div class="line">    crc = ((crc &amp; 0x80000000UL) != 0UL) ? ((crc &lt;&lt; 1) ^ 0xEDB88320UL) : (crc &lt;&lt; 1);</div>
+<div class="line">}</div>
+</div><!-- fragment --> <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-groups" class="groupheader"><a id="groups" name="groups"></a>
 API Reference</h2></td></tr>
 <tr class="memitem:group_5Fcrc_5Fmacros" id="r_group_5Fcrc_5Fmacros"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__group__crc__macros.html">Macros</a></td></tr>

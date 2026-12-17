@@ -87,6 +87,8 @@
  * \{
  */
 
+#if (!defined(SELFTEST_PSE8X_FAMILY) || defined(CY_DOXYGEN))
+
 /*******************************************************************************
 * Function Name: SelfTest_FlashCheckSum
 ****************************************************************************//**
@@ -101,6 +103,9 @@
 *  \ref ERROR_STATUS (1) - Test failed <br>
 *  \ref PASS_STILL_TESTING_STATUS (2) - Test in progress <br>
 *  \ref PASS_COMPLETE_STATUS (3) - Test completed <br>
+*
+* \note
+* Not available on PSOC™ Edge devices, which have no internal Flash. Use the RRAM test instead.
 *
 *******************************************************************************/
 uint8_t SelfTest_FlashCheckSum(uint32_t DoubleWordsToTest);
@@ -123,10 +128,14 @@ uint8_t SelfTest_FlashCheckSum(uint32_t DoubleWordsToTest);
 *
 * \note
 * This function needs to be called prior to \ref SelfTest_FlashCheckSum else the test will fail
+* <br>
+* Not available on PSOC™ Edge devices, which have no internal Flash. Use the RRAM test instead.
 *
 *******************************************************************************/
 void SelfTest_Flash_init(uint32_t StartAddressOfFlash, uint32_t EndAddressOfFlash,
                          uint64_t flash_ExpectedCheckSum);
+
+#endif /* (!defined(SELFTEST_PSE8X_FAMILY) || defined(CY_DOXYGEN)) */
 /** \} group_flash_functions */
 
 

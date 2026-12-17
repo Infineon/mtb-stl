@@ -53,6 +53,12 @@
  *         address first):
  *         ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000…
  *
+ *      On PSoC Edge family builds, a minimal-parameter overload of
+ *      SelfTest_DMA_DW() is provided instead: descriptors,
+ *      descriptor/channel configuration and data buffers are fixed and
+ *      internal to the self-test module, and the per-channel software
+ *      trigger is used to start the transfer (no trigger multiplexer line
+ *      is required).
  *
  * \defgroup group_dma_functions Functions
  */
@@ -80,6 +86,8 @@
  * \addtogroup group_dma_functions
  * \{
  */
+
+#if !defined(SELFTEST_PSE8X_FAMILY)
 
 /*******************************************************************************
 * Function Name: SelfTest_DMA_DW
@@ -118,7 +126,8 @@
 *
 * \note
 * Applicable only for PSOC 61 Programmable Line, PSOC 62 Performance Line, PSOC Control C3,
-* XMC7000 and XMC5000 devices.
+* XMC7000 and XMC5000 devices. Not applicable on PSoC Edge family builds; see the
+* minimal-parameter SelfTest_DMA_DW(base, channel) overload below.
 * Use a DMA channel, descriptors, and trigger line dedicated to this self-test.
 * The function initializes the descriptors and channel, sets the descriptor
 * source/destination addresses, and enables the selected DMA channel.
@@ -137,7 +146,42 @@ uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel, cy_stc_dma_descriptor_t
                         const cy_stc_dma_descriptor_config_t* des1_config,
                         cy_stc_dma_channel_config_t const* channelConfig,
                         uint32_t trigLine);
+#else /* if !defined(SELFTEST_PSE8X_FAMILY) */
 
+/*******************************************************************************
+* Function Name: SelfTest_DMA_DW
+****************************************************************************//**
+*
+* This function writes a pattern (66 bytes) to the destination using the DMA, and
+* the destination block is verified to contain the correct pattern.
+*
+* Descriptors, descriptor/channel configuration and data buffers used by the
+* test are fixed and internal to the self-test module - only the DW block
+* base and channel number need to be supplied. The per-channel software
+* trigger (Cy_DMA_Channel_SetSWTrigger()) is used to start the transfer, so
+* no trigger multiplexer line needs to be reserved/routed for this test.
+*
+* \param base
+* The pointer to the hardware DW block.<br>
+* \param channel
+* The channel number (0-15).
+*
+* \note
+* Applicable only for PSoC Edge family builds.
+* Use a DMA channel dedicated to this self-test.
+* DW are enumerated under the CM33 subsystem interrupt namespace in the
+* device headers and have been confirmed via hardware testing to be reachable
+* only from CM33.
+*
+* \return
+*  \ref OK_STATUS (0) - Test passed <br>
+*  \ref ERROR_STATUS (1) - Test failed <br>
+*  \ref ERROR_BAD_PARAM (9) - Invalid base or channel parameter <br>
+*
+*******************************************************************************/
+uint8_t SelfTest_DMA_DW(DW_Type* base, uint32_t channel);
+#endif \
+    /* ((defined(SELFTEST_PSE8X_FAMILY) && defined(CY_CPU_CORTEX_M33) && (CY_CPU_CORTEX_M33)) || defined(CY_DOXYGEN)) */
 
 /** \} group_dma_functions */
 

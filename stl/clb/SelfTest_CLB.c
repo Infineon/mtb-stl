@@ -93,6 +93,9 @@
  * (Cy_SysLib_Delay(1U)), so this count is also the wall-clock timeout in ms. */
 #define CLB_TEST_ADC_CONV_TIMEOUT_MS    (50U)
 
+/* Delay after the trigger before polling busy: the busy status can lag the trigger. */
+#define CLB_TEST_ADC_TRIG_SETTLE_US     (10U)
+
 /* Test E illegal-limit pair: IMINL > IMAXL must raise STAT.INCORR_SETTING. */
 #define CLB_TEST_INCORR_IMINL           (0x00001000u)
 #define CLB_TEST_INCORR_IMAXL           (0x00000100u)
@@ -491,6 +494,7 @@ static uint8_t TestDicoDataPath(PPCA_CLB_Type* clbBase,
 }
 
 
+#if !defined(COMPONENT_PPCA_DEVICE)
 /*******************************************************************************
 * Function Name: TestDicoILDataPath
 *********************************************************************************
@@ -687,6 +691,7 @@ static uint8_t TestDicoILDataPath(PPCA_CLB_Type* clbBase, PPCA_CLB_DICO_Type* di
      * -----------------------------------------------------------------------*/
     Cy_PPCA_ADC_Write_Test_data(adcBase, (uint16_t)CLB_TEST_ADC_INJECT_VALUE_LOW);
     Cy_PPCA_ADC_Trigger(adcBase, (uint16_t)CLB_TEST_ADC_CH_MASK);
+    Cy_SysLib_DelayUs(CLB_TEST_ADC_TRIG_SETTLE_US);
     timeout = (uint32_t)CLB_TEST_ADC_CONV_TIMEOUT_MS;
     while (Cy_PPCA_ADC_Is_ADC_Busy(adcBase) && (timeout > 0U))
     {
@@ -697,6 +702,7 @@ static uint8_t TestDicoILDataPath(PPCA_CLB_Type* clbBase, PPCA_CLB_DICO_Type* di
 
     Cy_PPCA_ADC_Write_Test_data(adcBase, (uint16_t)CLB_TEST_ADC_INJECT_VALUE);
     Cy_PPCA_ADC_Trigger(adcBase, (uint16_t)CLB_TEST_ADC_CH_MASK);
+    Cy_SysLib_DelayUs(CLB_TEST_ADC_TRIG_SETTLE_US);
     timeout = (uint32_t)CLB_TEST_ADC_CONV_TIMEOUT_MS;
     while (Cy_PPCA_ADC_Is_ADC_Busy(adcBase) && (timeout > 0U))
     {
@@ -713,6 +719,7 @@ static uint8_t TestDicoILDataPath(PPCA_CLB_Type* clbBase, PPCA_CLB_DICO_Type* di
      * CLB_TEST_ADC_INJECT_VALUE (held until the next ADC trigger). */
     Cy_PPCA_ADC_Write_Test_data(adcBase, (uint16_t)CLB_TEST_ADC_INJECT_VALUE);
     Cy_PPCA_ADC_Trigger(adcBase, (uint16_t)CLB_TEST_ADC_CH_MASK);
+    Cy_SysLib_DelayUs(CLB_TEST_ADC_TRIG_SETTLE_US);
     timeout = (uint32_t)CLB_TEST_ADC_CONV_TIMEOUT_MS;
     while (Cy_PPCA_ADC_Is_ADC_Busy(adcBase) && (timeout > 0U))
     {
@@ -801,6 +808,9 @@ static uint8_t TestDicoILDataPath(PPCA_CLB_Type* clbBase, PPCA_CLB_DICO_Type* di
 
     return ret;
 }
+
+
+#endif /* !defined(COMPONENT_PPCA_DEVICE) */
 
 
 /*******************************************************************************
@@ -1150,6 +1160,7 @@ static uint8_t TestMacoSequencer(PPCA_CLB_Type* clbBase, PPCA_CLB_MACO_Type* mac
 * registers it modifies, so they may be run in any combination and order.
 *
 * \note This function is only available on PSC3x8 device series.
+* On PPCA CPU cores, Test D (SELFTEST_CLB_DICO_IL) is not available.
 *
 * \param testMask
 * Bitmask selecting which sub-tests to execute. Any combination of
@@ -1205,6 +1216,7 @@ uint8_t SelfTest_CLB(uint8_t testMask)
         }
     }
 
+    #if !defined(COMPONENT_PPCA_DEVICE)
     if ((testMask & (uint8_t)SELFTEST_CLB_DICO_IL) != 0u)
     {
         ret = TestDicoILDataPath(PPCA_CLB, PPCA_CLB_DICO);
@@ -1213,6 +1225,7 @@ uint8_t SelfTest_CLB(uint8_t testMask)
             return ret;
         }
     }
+    #endif /* !defined(COMPONENT_PPCA_DEVICE) */
 
     if ((testMask & (uint8_t)SELFTEST_CLB_DICO_LIMIT) != 0u)
     {
